@@ -1,0 +1,12 @@
+{
+  "name": "spider-math",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gamified math (2nd grade to early algebra) with real spiders and predator battles. Static web app (www/), ready to wrap with Capacitor.",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080 --directory www",
+    "test": "node tests/generators.test.mjs && node tests/battle.test.mjs",
+    "test:e2e": "node tests/e2e.cjs http://localhost:8080/"
+  }
+}

@@ -1,0 +1,52 @@
+# Spider Math 🕷️
+
+A gamified math app for kids from 2nd grade up. Answer math questions to grow a real spider, collect stronger real spiders, and battle their natural predators in turn-based fights.
+
+Version 1 is a static web app for testing on a phone. It is ready to wrap for iPhone and Android with Capacitor later.
+
+## How it plays
+
+- **Pick a starter**: Zebra Jumping Spider, Cross Orb Weaver or Goldenrod Crab Spider (all harmless).
+- **Hunt for Flies** (math): 8-question rounds in any of 10 topics, or a Mixed Hunt. Each right answer gives 🕸️ silk, XP for the active spider, and heals it 15%. Every 5 right answers earns a battle (up to 3 saved).
+- **Spider Den**: 16 real spiders ranked weakest to strongest, including 5 tarantulas (Mexican Red-Knee, Greenbottle Blue, Brazilian Salmon Pink, Goliath Birdeater, Gooty Sapphire). Topic ⭐ stars unlock each one, then silk adopts it. Each has a fact card (size, home, food, danger to people, cool fact, real enemies).
+- **Battles**: fight the spider's real predators (spider wasps, birds, lizards, toads, centipedes). Bite and Defend from the start; Web Wrap (Lv 3), Venom Bite (Lv 5) and a species signature move (Lv 8) unlock with levels. A spider that loses rests until math answers heal it.
+- **Bonus Round**: optional 60-second quick facts.
+- **Grown-ups** (press and hold 3 s): totals, per-topic level, stars and accuracy, weak spots, common mistakes, recent rounds, starting level, unlock-all, test silk, export and reset.
+
+## Math
+
+Topics: Add & Subtract, Place Value, Multiply, Divide, Missing Number (through `2n + 3 = 15`), Word Problems, Patterns (through input/output rules), Money, Time & Measure, Fractions.
+
+Each topic has 3 levels: Easy ≈ 2nd grade, Medium ≈ 3rd, Hard ≈ 4th grade and early algebra. A topic moves up after 7 of the last 8 right and down after 3 or fewer. Question styles: number pad, multiple choice, and hands-on (number line, base-ten blocks, coins). A wrong answer gets a hint and a second try; a second miss shows worked steps. Common mistakes (forgot to carry, added instead of multiplied, flipped a fraction...) are logged for the grown-ups view.
+
+## Stats
+
+Health, Bite, Venom, Armor, Speed, Silk, Stealth. Base values come from the real species and grow 7.5% per level (max level 20). About 10 right answers per level early on.
+
+## Run locally
+
+```sh
+npm start            # serves www/ at http://localhost:8080
+npm test             # fuzz-tests every question generator (92,000 questions) and simulates battles for balance
+npm run test:e2e     # Playwright phone walkthrough (server must be running)
+```
+
+No build step: `www/` is the whole app (plain HTML, CSS and JavaScript modules). Progress is saved in the browser's localStorage only.
+
+## Code map
+
+- `www/js/math.js`: topics, question generators, answer checks, adaptive levels, stars
+- `www/js/spiders.js`: spider roster, predators, stats, leveling, healing, moves
+- `www/js/battle.js`: battle engine (pure logic)
+- `www/js/art.js`: illustrated SVG spiders (top-down, true colors and markings) and predators
+- `www/js/visuals.js`: clocks, rulers, coins, blocks, fraction pictures
+- `www/js/main.js`: screens and game flow
+- `www/js/storage.js`, `www/js/audio.js`, `www/js/util.js`
+
+## Mobile later (Capacitor)
+
+```sh
+npm i @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android
+npx cap add ios && npx cap add android
+npx cap sync
+```
