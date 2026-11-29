@@ -89,6 +89,11 @@ export const LOOKS = {
     c: { ceph: '#3a2e28', cephHi: '#6e5e54', abd: '#2e2420', abdHi: '#5a4a40', leg: '#2a221e', band: '#e8a090', hair: '#f0a898' },
     pattern: 'tarantula', hair: 1.9, longHair: true, eyes: 'tarantula', fangs: 'big',
   },
+  bigboy: {
+    zoom: 0.94, ceph: [22, 24], abd: [23, 27], shape: 'oval', leg: 70, legW: 8.8, pairs: [1, 0.95, 0.9, 1.05],
+    c: { ceph: '#4a2c4a', cephHi: '#9a6a9a', abd: '#2a1c22', abdHi: '#5a3e48', leg: '#2a1a24', band: '#b07a5a', hair: '#c88a6a' },
+    pattern: 'tarantula', hair: 1.8, longHair: true, eyes: 'tarantula', fangs: 'big',
+  },
   gooty: {
     zoom: 1.0, ceph: [17, 18], abd: [17, 23], shape: 'oval', leg: 70, legW: 5.6, pairs: [1, 0.95, 0.9, 1.05],
     c: { ceph: '#6a7fa8', cephHi: '#b8c8e8', abd: '#3c4c70', abdHi: '#8aa0c8', abdDark: '#1a2238', spot: '#e8eef8', leg: '#2f5fd0', band: '#f2d13a', hair: '#cfe0ff' },

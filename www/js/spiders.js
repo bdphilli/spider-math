@@ -143,6 +143,14 @@ export const SPIDERS = [
     predators: ['tarantulaHawk', 'amazonCentipede', 'caneToad'], signature: { name: 'Hair Storm', icon: '🌸', stat: 'armor', desc: 'A big hit plus a cloud of itchy hairs for 3 turns.' },
   },
   {
+    id: 'bigboy', look: 'bigboy', name: 'Newcastle Big Boy Tarantula', sci: 'Pamphobeteus sp. "Newcastle"',
+    base: { hp: 94, bite: 62, venom: 18, armor: 52, speed: 36, silk: 10, stealth: 18 },
+    size: 'Legs up to about 20 cm across: a giant birdeater', home: 'Forest floors in the mountains of Colombia, South America',
+    eats: 'Big insects, frogs, lizards and sometimes mice', danger: 1,
+    fact: 'Scientists have not given it an official species name yet, so pet keepers nicknamed it the "Big Boy". Grown males shine purple and pink.',
+    predators: ['tarantulaHawk', 'amazonCentipede', 'caneToad'], signature: { name: 'Big Boy Slam', icon: '💪', stat: 'bite', desc: 'A huge body slam plus itchy hairs: the enemy misses a lot for 2 turns.' },
+  },
+  {
     id: 'gooty', look: 'gooty', name: 'Gooty Sapphire Tarantula', sci: 'Poecilotheria metallica',
     base: { hp: 66, bite: 46, venom: 60, armor: 34, speed: 72, silk: 24, stealth: 46 },
     size: 'Legs up to 20 cm across', home: 'Tall trees in one small forest in southern India, near the town of Gooty',
@@ -156,7 +164,7 @@ export const SPIDERS = [
 const ORDER = [
   ['zebra'], ['orb'], ['crab'],
   ['peacock', 1, 40], ['wolf', 3, 60], ['rose', 4, 70], ['redknee', 5, 80], ['golden', 7, 100], ['greenbottle', 9, 120],
-  ['recluse', 11, 150], ['huntsman', 13, 180], ['salmon', 15, 220], ['widow', 17, 260], ['goliath', 19, 300],
+  ['recluse', 11, 150], ['huntsman', 13, 180], ['salmon', 15, 220], ['bigboy', 16, 240], ['widow', 17, 260], ['goliath', 19, 300],
   ['gooty', 22, 360], ['wandering', 25, 420], ['funnel', 28, 500],
 ];
 ORDER.forEach(([id, stars, cost], i) => { const sp = SPIDERS.find((x) => x.id === id); sp.rank = i + 1; if (stars) { sp.stars = stars; sp.cost = cost; } });

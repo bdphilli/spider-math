@@ -8,7 +8,7 @@ Version 1 is a static web app for testing on a phone. It is ready to wrap for iP
 
 - **Pick a starter**: Zebra Jumping Spider, Cross Orb Weaver or Goldenrod Crab Spider (all harmless).
 - **Hunt for Flies** (math): 8-question rounds in any of 10 topics, or a Mixed Hunt. Each right answer gives 🕸️ silk, XP for the active spider, and heals it 15%. Every 5 right answers earns a battle (up to 3 saved).
-- **Spider Den**: 17 real spiders ranked weakest to strongest, including 6 tarantulas (Chilean Rose, Mexican Red-Knee, Greenbottle Blue, Brazilian Salmon Pink, Goliath Birdeater, Gooty Sapphire). Topic ⭐ stars unlock each one, then silk adopts it. Each has a fact card (size, home, food, danger to people, cool fact, real enemies).
+- **Spider Den**: 18 real spiders ranked weakest to strongest, including 7 tarantulas (Chilean Rose, Mexican Red-Knee, Greenbottle Blue, Brazilian Salmon Pink, Newcastle Big Boy, Goliath Birdeater, Gooty Sapphire). Topic ⭐ stars unlock each one, then silk adopts it. Each has a fact card (size, home, food, danger to people, cool fact, real enemies).
 - **Battles**: fight the spider's real predators (spider wasps, birds, lizards, toads, centipedes). Bite and Defend from the start; Web Wrap (Lv 3), Venom Bite (Lv 5) and a species signature move (Lv 8) unlock with levels. A spider that loses rests until math answers heal it.
 - **Bonus Round**: optional 60-second quick facts.
 - **Grown-ups** (press and hold 3 s): totals, per-topic level, stars and accuracy, weak spots, common mistakes, recent rounds, starting level, unlock-all, test silk, export and reset.

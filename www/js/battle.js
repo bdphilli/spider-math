@@ -96,6 +96,7 @@ function signature(b, sp, ev) {
     case 'greenbottle': f.trapped = Math.max(f.trapped, 1); me.guard = 1; dealToFoe(b, hitDamage(hitBase(s), f.armor, 0.6), ev, 'Thick webs everywhere! The enemy is tangled.', { sure: true, crit: 0 }); break;
     case 'huntsman': me.hidden = true; dealToFoe(b, hitDamage(hitBase(s) + s.speed * 0.15, f.armor, 1.3), ev, 'Zoom! Too fast to see!', { sure: true }); break;
     case 'salmon': f.blind = 3; dealToFoe(b, hitDamage(hitBase(s), f.armor, 1.0), ev, `A storm of pink hairs! ${f.name} is itching all over!`, { sure: true }); break;
+    case 'bigboy': f.blind = 2; dealToFoe(b, hitDamage(hitBase(s), f.armor, 1.3), ev, `A huge body slam and a cloud of hairs! ${f.name} is itching all over!`, { sure: true }); break;
     case 'gooty': f.poison = 3; f.poisonDmg = Math.round(s.venom * 0.2 + 3); dealToFoe(b, hitDamage(hitBase(s) + s.speed * 0.1, f.armor, 1.0), ev, 'A flash of blue! Strong venom!', { sure: true }); break;
     default: dealToFoe(b, hitDamage(hitBase(s), f.armor, 1.5), ev, name);
   }
