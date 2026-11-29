@@ -68,6 +68,11 @@ export const LOOKS = {
     c: { ceph: '#2a221c', cephHi: '#6a5a4a', rim: '#d8a060', abd: '#1e1814', abdHi: '#4a3e36', leg: '#1c1714', band: '#e8742a', hair: '#c9a27a' },
     pattern: 'redknee', hair: 1.5, longHair: true, eyes: 'tarantula', fangs: 'big',
   },
+  rose: {
+    zoom: 1.0, ceph: [19, 20], abd: [20, 23], shape: 'oval', leg: 62, legW: 7, pairs: [1, 0.95, 0.9, 1.05],
+    c: { ceph: '#8a5a4a', cephHi: '#d49a8a', abd: '#4a3a30', abdHi: '#7a6252', leg: '#3e3028', band: '#a87a6a', hair: '#e0aa98' },
+    pattern: 'tarantula', hair: 1.6, longHair: true, eyes: 'tarantula', fangs: 'big',
+  },
   greenbottle: {
     zoom: 1.0, ceph: [18, 19], abd: [19, 22], shape: 'oval', leg: 62, legW: 6.5, pairs: [1, 0.95, 0.9, 1.05],
     c: { ceph: '#3f8a6a', cephHi: '#9ad6b4', abd: '#e07a2a', abdHi: '#f7b070', leg: '#2850b8', band: '#1a347a', hair: '#ffbe80' },
@@ -396,6 +401,8 @@ const PRED_LOOKS = {
   desertCentipede: { kind: 'centipede', body: '#d8641e', head: '#1a1210', legs: '#f2c23a', tail: '#1a1210' },
   treepie: { kind: 'bird', body: '#b0642a', belly: '#e8c89a', wing: '#8a8a90', head: '#3a3a42', stripe: '#3a3a42', beak: '#1e1e22', wingSpot: '#e8e8ec' },
   fairyWren: { kind: 'bird', body: '#7a6a5a', belly: '#d8d0c0', wing: '#6a5a4a', head: '#3a9ad8', stripe: '#14243a', beak: '#1e1e22', tailUp: true },
+  mockingbird: { kind: 'bird', body: '#8a8278', belly: '#e4ddd0', wing: '#5e564c', head: '#7a7268', stripe: '#f4efe6', beak: '#1e1e22' },
+  treeIguana: { kind: 'lizard', body: '#8a7a52', belly: '#d8ccaa', dark: '#5a4e32', bands: true },
   tokayGecko: { kind: 'lizard', body: '#6a84a8', belly: '#c8d0dc', dark: '#4a5a78', spots: true, spotColor: '#f08a3a' },
   redheadCentipede: { kind: 'centipede', body: '#2a3a24', head: '#c8301a', legs: '#f2c23a', tail: '#c8301a' },
   amazonCentipede: { kind: 'centipede', body: '#6a2418', head: '#3a1410', legs: '#e8b84a', tail: '#3a1410', big: true },

@@ -111,6 +111,14 @@ export const SPIDERS = [
     predators: ['tarantulaHawk', 'desertCentipede', 'caneToad'], signature: { name: 'Hair Flick', icon: '🌫️', stat: 'armor', desc: 'Kicks itchy hairs: the enemy misses a lot for 3 turns.' },
   },
   {
+    id: 'rose', look: 'rose', name: 'Chilean Rose Tarantula', sci: 'Grammostola rosea',
+    base: { hp: 70, bite: 36, venom: 12, armor: 42, speed: 14, silk: 10, stealth: 22 },
+    size: 'Legs up to 14 cm across (about as wide as your hand)', home: 'Dry scrub and desert edges in northern Chile',
+    eats: 'Crickets, beetles, moths and other insects', danger: 1,
+    fact: 'It is one of the calmest tarantulas, and its brown hairs shine pinkish-rose in the light. Females can live over 20 years, and it can go months without eating!',
+    predators: ['tarantulaHawk', 'mockingbird', 'treeIguana'], signature: { name: 'Rose Curl', icon: '🌹', stat: 'armor', desc: 'Curls up to block the next hit and kicks itchy hairs for 2 turns.' },
+  },
+  {
     id: 'greenbottle', look: 'greenbottle', name: 'Greenbottle Blue Tarantula', sci: 'Chromatopelma cyaneopubescens',
     base: { hp: 62, bite: 38, venom: 18, armor: 36, speed: 38, silk: 40, stealth: 18 },
     size: 'Legs up to 15 cm across', home: 'Dry scrubland of the Paraguaná Peninsula in Venezuela',
@@ -147,7 +155,7 @@ export const SPIDERS = [
 // Ranked weakest to strongest. Stars = topic stars needed to unlock (30 max); cost = silk to adopt.
 const ORDER = [
   ['zebra'], ['orb'], ['crab'],
-  ['peacock', 1, 40], ['wolf', 3, 60], ['redknee', 5, 80], ['golden', 7, 100], ['greenbottle', 9, 120],
+  ['peacock', 1, 40], ['wolf', 3, 60], ['rose', 4, 70], ['redknee', 5, 80], ['golden', 7, 100], ['greenbottle', 9, 120],
   ['recluse', 11, 150], ['huntsman', 13, 180], ['salmon', 15, 220], ['widow', 17, 260], ['goliath', 19, 300],
   ['gooty', 22, 360], ['wandering', 25, 420], ['funnel', 28, 500],
 ];
@@ -171,6 +179,8 @@ export const PREDATORS = {
   amazonCentipede: { name: 'Amazonian Giant Centipede', look: 'amazonCentipede', type: 'centipede', power: 0.98, move: 'Venom Pinch', fact: 'Grows over 30 cm long and can catch tarantulas, mice and even bats.' },
   treepie: { name: 'Rufous Treepie', look: 'treepie', type: 'bird', power: 0.97, move: 'Peck', fact: 'A long-tailed crow cousin from India that hunts in tree tops.' },
   fairyWren: { name: 'Superb Fairywren', look: 'fairyWren', type: 'bird', power: 0.94, move: 'Peck', fact: 'A tiny bright-blue Australian bird that hops through grass looking for bugs and spiders.' },
+  mockingbird: { name: 'Chilean Mockingbird', look: 'mockingbird', type: 'bird', power: 0.95, move: 'Peck', fact: 'A gray-brown bird of central Chile that hops on the ground looking for bugs and spiders.' },
+  treeIguana: { name: 'Chilean Tree Iguana', look: 'treeIguana', type: 'lizard', power: 0.96, move: 'Snap', fact: 'A small lizard from Chile that warms up on rocks, then dashes after insects and spiders.' },
   tokayGecko: { name: 'Tokay Gecko', look: 'tokayGecko', type: 'lizard', power: 0.97, move: 'Crunch', fact: 'A big, loud gecko that calls "to-kay!" and has a very strong bite.' },
   redheadCentipede: { name: 'Red-Headed Centipede', look: 'redheadCentipede', type: 'centipede', power: 0.97, move: 'Venom Pinch', fact: 'A huge Asian centipede with a bright red head and a painful pinch.' },
 };

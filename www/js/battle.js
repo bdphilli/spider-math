@@ -92,6 +92,7 @@ function signature(b, sp, ev) {
     case 'funnel': for (let i = 0; i < 3; i++) dealToFoe(b, hitDamage(hitBase(s), f.armor, 0.6), ev, i ? 'Strike!' : name, { sure: true }); break;
     case 'peacock': f.blind = 2; dealToFoe(b, hitDamage(hitBase(s), f.armor, 0.9), ev, `${f.name} is dazzled by the colorful dance!`, { sure: true }); break;
     case 'redknee': f.blind = 3; dealToFoe(b, hitDamage(hitBase(s), f.armor, 0.7), ev, `A cloud of itchy hairs! ${f.name} can't see well.`, { sure: true }); break;
+    case 'rose': me.guard = 1; f.blind = 2; dealToFoe(b, hitDamage(hitBase(s), f.armor, 0.6), ev, `It curls up tight and kicks itchy hairs! ${f.name} can't see well.`, { sure: true }); break;
     case 'greenbottle': f.trapped = Math.max(f.trapped, 1); me.guard = 1; dealToFoe(b, hitDamage(hitBase(s), f.armor, 0.6), ev, 'Thick webs everywhere! The enemy is tangled.', { sure: true, crit: 0 }); break;
     case 'huntsman': me.hidden = true; dealToFoe(b, hitDamage(hitBase(s) + s.speed * 0.15, f.armor, 1.3), ev, 'Zoom! Too fast to see!', { sure: true }); break;
     case 'salmon': f.blind = 3; dealToFoe(b, hitDamage(hitBase(s), f.armor, 1.0), ev, `A storm of pink hairs! ${f.name} is itching all over!`, { sure: true }); break;
