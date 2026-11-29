@@ -43,6 +43,10 @@ No build step: `www/` is the whole app (plain HTML, CSS and JavaScript modules).
 - `www/js/main.js`: screens and game flow
 - `www/js/storage.js`, `www/js/audio.js`, `www/js/util.js`
 
+## Install on a phone
+
+Open the site, then add it to the home screen (iPhone Safari: Share → Add to Home Screen; Android Chrome: menu → Install app). It opens full screen, works offline, and keeps progress on the phone. Grown-ups can back up and restore progress from the grown-ups view.
+
 ## Mobile later (Capacitor)
 
 ```sh

@@ -939,7 +939,8 @@ function parent() {
       <div class="row-btns">
         <button class="btn small green" id="set-save">Save</button>
         <button class="btn small ghost" id="give">+200 silk & 3 battles (testing)</button>
-        <button class="btn small ghost" id="export">Export progress</button>
+        <button class="btn small ghost" id="export">Back up progress</button>
+        <button class="btn small ghost" id="import">Restore backup</button>
         <button class="btn small red" id="wipe">Reset everything</button>
       </div>
     </section>
@@ -956,6 +957,17 @@ function parent() {
   $('#export').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'spider-math-progress.json'; a.click();
+  });
+  $('#import').addEventListener('click', () => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
+    inp.addEventListener('change', async () => {
+      try {
+        const data = JSON.parse(await inp.files[0].text());
+        if (!data || !Array.isArray(data.spiders)) throw new Error('not a Spider Math backup');
+        save(data); S = load(); configure(S.settings); setPlayerName(S.player); toast('Progress restored'); go(S.spiders.length ? 'home' : 'welcome');
+      } catch (e) { toast('That file is not a Spider Math backup'); }
+    });
+    inp.click();
   });
   $('#wipe').addEventListener('click', () => {
     const m = modal(`<h2>Reset everything?</h2><p>This deletes all spiders and progress on this device.</p>
