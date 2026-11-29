@@ -1,6 +1,7 @@
 import { TOPICS, TOPIC_BY_ID, makeQuestion, checkAnswer, topicStat, record, starsFor, quickFact, TIER_NAMES, setPlayerName, fr } from './math.js';
 import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt, power, maxHP, makeSpider, displayName, movesFor, giveXP, heal, answersToWake, DANGER_LABEL } from './spiders.js';
 import { spiderSVG, predatorSVG } from './art.js';
+import { PHOTOS, photoCredit } from './photos.js';
 import { createBattle, playerTurn, foeTurn, run as runAway, winReward } from './battle.js';
 import { load, save, reset } from './storage.js';
 import { sfx, speak, configure, stopSpeaking, canSpeak } from './audio.js';
@@ -228,10 +229,18 @@ function holdToOpen(el, fn) {
   el.addEventListener('click', () => toast('Press and hold for 3 seconds'));
 }
 
+function showCredits() {
+  const names = { ...Object.fromEntries(SPIDERS.map((x) => [x.id, x.name])), ...Object.fromEntries(Object.entries(PREDATORS).map(([k, v]) => [k, v.name])) };
+  modal(`<h2>📷 Photo credits</h2><p class="sub">Real photos from Wikimedia Commons, shared under free licenses. Thank you, photographers!</p>
+    <ul class="credits-list">${Object.keys(PHOTOS).map((id) => `<li><b>${names[id] || id}</b>: ${photoCredit(id, false)}</li>`).join('')}</ul>
+    <button class="btn big green" data-close>Close</button>`, { cls: 'tall' });
+}
+
 function factCard(sp, owned = true) {
   const st = SPIDER_BY_ID[sp.id].base;
   modal(`<div class="factcard">
     <div class="stage leafy">${spiderSVG(sp.look, { size: 200, silhouette: !owned })}</div>
+    ${owned && PHOTOS[sp.id] ? `<p class="photo-credit">${photoCredit(sp.id)}</p>` : ''}
     <h2>${sp.name}</h2>
     <p class="sub"><i>${sp.sci}</i> · Rank ${sp.rank} of ${SPIDERS.length} · Power ${power(st)}</p>
     <dl>
@@ -598,8 +607,10 @@ function den() {
         </div>`;
       }).join('')}
     </div>
+    ${Object.keys(PHOTOS).length ? '<p class="center"><button class="btn small ghost" id="credits">📷 Photo credits</button></p>' : ''}
   </main>`;
   bindTopBar();
+  const cr = $('#credits'); if (cr) cr.addEventListener('click', showCredits);
   $$('.den-card').forEach((c) => c.addEventListener('click', (e) => {
     if (e.target.closest('.adopt')) return;
     const sp = SPIDER_BY_ID[c.dataset.id];

@@ -334,3 +334,32 @@ table.io th { background: #efe8d6; }
 @keyframes poisonPulse { 50% { filter: drop-shadow(0 0 12px #8be04e) hue-rotate(60deg); } }
 @keyframes dodge { 40% { transform: translateX(34px); opacity: 0.6; } }
 @keyframes stun { 25% { transform: rotate(4deg); } 75% { transform: rotate(-4deg); } }
+
+/* ---------- photos ---------- */
+.ph { position: relative; display: inline-block; width: var(--s); height: var(--s); max-width: 100%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 4px solid #fffaf0; box-shadow: 0 6px 14px rgba(20, 40, 10, 0.35); background: #3a4a2a; vertical-align: middle; }
+.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph .ph-fallback { display: none; }
+.ph.nophoto { border: 0; box-shadow: none; background: none; overflow: visible; }
+.ph.nophoto img { display: none; }
+.ph.nophoto .ph-fallback { display: contents; }
+.ph.idle { animation: breathe 3.2s ease-in-out infinite; }
+.ph.bounce { animation: hop 1.2s ease-in-out infinite; }
+.mini .ph { border-width: 2px; }
+.fighter .ph { border-width: 5px; }
+.fighter.me .ph { border-color: #7cc84a; }
+.fighter.foe .ph { border-color: #f08a3a; }
+.fighter.me { display: flex; justify-content: flex-start; }
+.fighter.foe { display: flex; justify-content: flex-end; }
+.fighter .ph::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0; }
+.fighter.shake .ph::after { background: radial-gradient(circle, rgba(255, 40, 20, 0.55), rgba(255, 40, 20, 0.15) 70%); animation: flash 0.45s ease; }
+.fighter.poisoned .ph::after { background: radial-gradient(circle, rgba(120, 230, 60, 0.6), rgba(120, 230, 60, 0.1) 70%); animation: flash 0.8s ease; }
+.fighter.guarding .ph { animation: guardPulse 0.8s ease; }
+.fighter.poisoned .ph { animation: poisonPulse 0.8s ease; }
+.fighter.stunned .ph::after { content: '🕸️'; display: grid; place-items: center; font-size: calc(var(--s) * 0.55); opacity: 0.85; background: rgba(255, 255, 255, 0.35); }
+@keyframes flash { 0%, 100% { opacity: 0; } 30% { opacity: 1; } }
+.photo-credit { font-size: 0.72rem; color: var(--muted, #6a6a5a); margin: 4px 0 8px; line-height: 1.3; }
+.photo-credit a { color: inherit; }
+.credits-list { text-align: left; font-size: 0.85rem; line-height: 1.35; padding-left: 1.1em; }
+.credits-list li { margin-bottom: 6px; }
+.fighter .ph { width: 148px; height: 148px; }
+.pred-card .ph, .den-card .ph, .starter-card .ph { flex: 0 0 auto; }

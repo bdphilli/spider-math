@@ -1,3 +1,4 @@
+import { PHOTOS } from './photos.js';
 // Illustrated, true-to-life spider and predator art, drawn as SVG.
 // Spiders are drawn top-down (the way you would see one on a leaf).
 import { seeded, nextId } from './util.js';
@@ -308,7 +309,7 @@ function eyes(L, cx, cy, rx, ry) {
   }
 }
 
-export function spiderSVG(lookId, { size = 200, silhouette = false, anim = '', cls = '' } = {}) {
+function drawSpider(lookId, { size = 200, silhouette = false, anim = '', cls = '' } = {}) {
   const base = LOOKS[lookId] || LOOKS.zebra;
   const id = nextId('sp');
   const L = { ...base, id };
@@ -408,7 +409,7 @@ const PRED_LOOKS = {
   amazonCentipede: { kind: 'centipede', body: '#6a2418', head: '#3a1410', legs: '#e8b84a', tail: '#3a1410', big: true },
 };
 
-export function predatorSVG(lookId, { size = 200, anim = '', cls = '' } = {}) {
+function drawPredator(lookId, { size = 200, anim = '', cls = '' } = {}) {
   const P = PRED_LOOKS[lookId] || PRED_LOOKS.wren;
   const id = nextId('pr');
   const body = { wasp: waspArt, bird: birdArt, lizard: lizardArt, frog: frogArt, centipede: centipedeArt }[P.kind](P, id);
@@ -525,4 +526,23 @@ function centipedeArt(P, id) {
     <ellipse cx="${f(hx)}" cy="${f(hy)}" rx="11" ry="10" fill="${P.head}"/>
     <path d="M${f(hx - 8)} ${f(hy - 4)}q-14 -10 -26 -6M${f(hx - 8)} ${f(hy + 4)}q-14 10 -26 6" stroke="${P.head}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     <path d="M${f(hx - 9)} ${f(hy - 3)}q-8 1 -8 5M${f(hx - 9)} ${f(hy + 3)}q-8 -1 -8 -5" stroke="#c84a1a" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+}
+
+// Photo when we have one (drawing kept as a fallback if the image fails), drawing otherwise.
+function photoFrame(id, size, anim, cls, kind, fallback) {
+  const p = PHOTOS[id];
+  if (!p) return fallback;
+  return `<span class="ph ph-${kind} ${anim} ${cls}" style="--s:${size}px"><img src="img/photos/${p.file}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nophoto')"><span class="ph-fallback">${fallback}</span></span>`;
+}
+
+export function spiderSVG(lookId, opts = {}) {
+  const svg = drawSpider(lookId, opts);
+  if (opts.silhouette || opts.drawn) return svg;
+  return photoFrame(lookId, opts.size || 200, opts.anim || '', opts.cls || '', 'spider', svg);
+}
+
+export function predatorSVG(lookId, opts = {}) {
+  const svg = drawPredator(lookId, opts);
+  if (opts.drawn) return svg;
+  return photoFrame(lookId, opts.size || 200, opts.anim || '', opts.cls || '', 'pred', svg);
 }
