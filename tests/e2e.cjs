@@ -73,7 +73,7 @@ const shots = process.argv[3] || null;
           if (tid === 'frac' || tid === 'money') await shot(`02-hint-${tid}`);
           await answer(false);
           try { await page.waitForSelector('.steps-msg', { timeout: 5000 }); } catch (e) {
-            await page.screenshot({ path: 'e2e-fail.png' });
+            await page.screenshot({ path: 'e2e-fail.png' }); console.log('page errors:', errors);
             throw new Error(`${tid}: no worked steps after 2 misses (${JSON.stringify(await page.evaluate(() => ({ type: window.__sm.q.type, a: window.__sm.q.answer })))})`);
           }
         }
@@ -123,6 +123,59 @@ const shots = process.argv[3] || null;
   await page.waitForSelector('.modal-bg');
   await shot('10-battle-end');
   console.log('battle result:', await page.evaluate(() => window.__sm.battle.result));
+
+  // Spider League: build a team of 3, fight a 3-predator den with a swap
+  await page.goto(base); await page.waitForSelector('.spider-card');
+  await page.click('[data-go="den"]');
+  for (const id of ['orb', 'crab']) { await page.click(`.adopt[data-id="${id}"]`); await page.click('.modal-bg [data-close]'); }
+  await page.evaluate(async () => { const m = await import('./js/spiders.js'); const S = window.__sm.S; S.tickets = 3; S.league = { ...(S.league || {}), cleared: 2 }; S.spiders.forEach((s) => { s.level = 5; s.xp = 0; s.resting = false; s.hp = m.maxHP(s); }); localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
+  await page.goto(base); await page.waitForSelector('#league-card');
+  await shot('13-home-league');
+  await page.click('#league-card');
+  await page.waitForSelector('.screen.league');
+  await page.click('#team-edit');
+  for (let k = 0; k < 4 && (await page.$$eval('.pick-card.sel', (x) => x.length)) < 3; k++) await page.click('.pick-card:not(.sel)');
+  await shot('14-team-pick');
+  await page.click('#pick-done');
+  await page.waitForSelector('.den-next');
+  await shot('15-league');
+  await page.evaluate(() => { window.__fast = true; });
+  await page.click('#den-go');
+  await page.waitForSelector('.lineup');
+  await page.waitForSelector('#dg-go'); await shot('16-den-guide');
+  await page.click('#dg-go');
+  await page.waitForSelector('.modal-bg', { state: 'detached' });
+  await page.waitForSelector('.move:not([disabled])');
+  await shot('17-den-battle');
+  // one voluntary swap
+  await page.click('#swap-btn');
+  await page.waitForSelector('.swap-card');
+  await shot('18-swap');
+  await page.click('.swap-card');
+  let swaps = 0;
+  for (let r = 0; r < 200; r++) {
+    if (await page.$('.levelup')) break;
+    const sc = await page.$('.swap-card');
+    try {
+      if (sc) { await sc.click({ timeout: 2000 }); swaps++; continue; }
+      const mv = await page.$('.move[data-m="bite"]:not([disabled])');
+      if (mv) { await mv.click({ timeout: 2000 }); const again = await page.$('.move[data-m="bite"].sel:not([disabled])'); if (again) await again.click({ timeout: 2000 }); }
+    } catch (e) { /* the screen re-rendered mid-click; try again */ }
+    await page.waitForTimeout(30);
+  }
+  if (!(await page.$('.levelup'))) {
+    await page.screenshot({ path: 'e2e-fail.png' }); console.log('page errors:', errors);
+    console.log(await page.evaluate(() => { const b = window.__sm.battle; return JSON.stringify({ phase: b.phase, over: b.over, needSwap: b.needSwap, foeIndex: b.foeIndex, active: b.active, meHp: b.me.hp, team: b.team.map((t) => [t.hp, t.out]), modal: !!document.querySelector('.modal-bg'), msg: document.querySelector('#msg') && document.querySelector('#msg').textContent }); }));
+  }
+  await page.waitForSelector('.levelup');
+  await shot('19-den-end');
+  console.log('den result:', await page.evaluate(() => [window.__sm.battle.result, window.__sm.battle.foeIndex, JSON.stringify(window.__sm.S.league)]), 'forced swaps:', swaps);
+
+  // Classic switch hides the League
+  await page.evaluate(() => { const S = window.__sm.S; S.settings.classic = true; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
+  await page.goto(base); await page.waitForSelector('.spider-card');
+  if (await page.$('#league-card')) throw new Error('League card shown in classic mode');
+  await page.evaluate(() => { const S = window.__sm.S; S.settings.classic = false; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
 
   // Bonus round
   await page.goto(base); await page.waitForSelector('.spider-card');

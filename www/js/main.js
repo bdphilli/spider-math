@@ -2,7 +2,8 @@ import { TOPICS, TOPIC_BY_ID, makeQuestion, checkAnswer, topicStat, record, star
 import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt, power, maxHP, makeSpider, displayName, movesFor, giveXP, heal, answersToWake, DANGER_LABEL, STYLES, PRED_STYLE } from './spiders.js';
 import { spiderSVG, predatorSVG } from './art.js';
 import { PHOTOS, photoCredit } from './photos.js';
-import { createBattle, playerTurn, foeTurn, run as runAway, winReward, battleMatch, foeInfo, estimate, effects, MATCH, FOE_KINDS } from './battle.js';
+import { createBattle, createTeamBattle, swapIn, benchOf, teamHp, playerTurn, foeTurn, run as runAway, winReward, battleMatch, foeInfo, estimate, effects, MATCH, FOE_KINDS } from './battle.js';
+import { DENS, BADGES, TEAM_MAX, defaultLeague, nextDen, foesFor, denPower, recLevel, denReward } from './league.js';
 import { load, save, reset } from './storage.js';
 import { sfx, speak, configure, stopSpeaking, canSpeak } from './audio.js';
 import { coinSVG, COINS, blocksSVG } from './visuals.js';
@@ -27,6 +28,20 @@ const persist = () => save(S);
 const active = () => S.spiders.find((s) => s.id === S.activeId) || S.spiders[0];
 const $ = (sel, root = app) => root.querySelector(sel);
 const $$ = (sel, root = app) => [...root.querySelectorAll(sel)];
+// League mode is the default. Grown-ups can switch back to the classic game (no League) any time.
+const leagueOn = () => !S.settings.classic;
+function L() {
+  if (!S.league) S.league = defaultLeague();
+  for (const [k, v] of Object.entries(defaultLeague())) if (!(k in S.league)) S.league[k] = v;
+  return S.league;
+}
+function teamSpiders() {
+  const lg = L();
+  lg.team = lg.team.filter((id, i, a) => a.indexOf(id) === i && S.spiders.some((s) => s.id === id)).slice(0, TEAM_MAX);
+  if (!lg.team.length && S.spiders.length) lg.team = [(S.spiders.find((s) => s.id === S.activeId) || S.spiders[0]).id];
+  return lg.team.map((id) => S.spiders.find((s) => s.id === id));
+}
+const avgLevel = (list) => Math.max(1, Math.round(list.reduce((a, s) => a + s.level, 0) / Math.max(1, list.length)));
 const totalStars = () => TOPICS.reduce((a, t) => a + starsFor(S.topics[t.id]), 0);
 const owns = (id) => S.spiders.some((s) => s.speciesId === id);
 
@@ -136,7 +151,7 @@ function go(screen, arg) {
   if (cleanup) { cleanup(); cleanup = null; }
   document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
   window.scrollTo(0, 0);
-  const screens = { welcome, home, topics, practice, den, hunt: battleSelect, battle, bonus, parent };
+  const screens = { welcome, home, topics, practice, den, hunt: battleSelect, battle, bonus, parent, league, denBattle };
   (screens[screen] || home)(arg);
   if (!nudged && Date.now() - sessionStart > SESSION_NUDGE_MIN * 60000) {
     nudged = true;
@@ -195,12 +210,13 @@ function home() {
         <div><h2>${esc(displayName(s))}</h2><span class="sub"><i>${sp.sci}</i> · Rank ${sp.rank} of ${SPIDERS.length}</span> ${stylePill(sp.style)}</div>
         <button class="btn small ghost" id="info">ℹ️ Facts</button>
       </div>
-      <div class="stage leafy ${s.resting ? 'resting' : ''}" id="stage">${spiderSVG(sp.look, { size: 230, anim: s.resting ? '' : 'idle' })}${s.resting ? '<div class="zzz">💤</div>' : ''}</div>
+      <div class="stage leafy ${s.resting ? 'resting' : ''}" id="stage">${spiderSVG(sp.look, { size: leagueOn() ? 170 : 230, anim: s.resting ? '' : 'idle' })}${s.resting ? '<div class="zzz">💤</div>' : ''}</div>
       ${s.resting ? `<p class="rest-note">💤 Resting. Answer <b>${answersToWake(s)}</b> more question${answersToWake(s) === 1 ? '' : 's'} right to heal it.</p>` : ''}
       ${hpBar(s.hp, m)}
       ${xpBar(s)}
       ${statBars(s)}
     </section>
+    ${leagueOn() ? leagueCard() : ''}
     <section class="actions">
       <button class="big-action green" data-go="topics"><span>🪰</span>Hunt for Flies<small>Answer math, earn 🕸️ silk and XP</small></button>
       <button class="big-action red ${canBattle ? '' : 'dim'}" id="battle-btn"><span>⚔️</span>Battle<small>${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready · ${S.ticketProgress}/${TICKET_EVERY} to next</small></button>
@@ -218,6 +234,22 @@ function home() {
     sfx('tap'); go('hunt');
   });
   holdToOpen($('#parent'), () => go('parent'));
+  const lc = $('#league-card'); lc && lc.addEventListener('click', () => { sfx('tap'); go('league'); });
+}
+
+function badgeRow(lg) {
+  const done = lg.cleared;
+  return `<div class="badge-row">${DENS.map((d, i) => `<span class="lbadge ${i < done ? 'won' : i === done ? 'next' : ''} ${d.champion ? 'champ' : ''}" style="--c:${d.color}" title="${d.name}">${d.champion ? '👑' : i + 1}</span>`).join('')}</div>`;
+}
+
+function leagueCard() {
+  const lg = L(); const team = teamSpiders(); const den = nextDen(lg);
+  return `<button class="card league-card" id="league-card">
+    <div class="lc-head"><b>🏆 Spider League</b><span>${lg.round > 1 ? `Round ${lg.round} · ` : ''}${Math.min(lg.cleared, BADGES)} of ${BADGES} badges${lg.champion ? ` · 👑 ×${lg.champion}` : ''}</span></div>
+    ${badgeRow(lg)}
+    <div class="lc-foot"><div class="lc-team">${team.map((t) => `<span class="lc-sp ${t.resting ? 'resting' : ''}">${spiderSVG(SPIDER_BY_ID[t.speciesId].look, { size: 44, drawn: true })}</span>`).join('')}</div>
+    <span class="lc-next">Next: <b>${den.champion ? '👑 Champion' : den.name}</b> ▶</span></div>
+  </button>`;
 }
 
 function holdToOpen(el, fn) {
@@ -487,7 +519,7 @@ function submit(value, btn) {
     sfx('correct');
     const s = active();
     fb.innerHTML = `<div class="ok-msg">${pick(['Great job!', 'Correct!', 'You got it!', 'Super!', 'Nailed it!'])} 🎉
-      <div class="gains">+${R.lastSilk} 🕸️ · +${R.lastXP} XP${R.lastHeal ? ` · ❤️ +${R.lastHeal}` : ''}${R.lastTicket ? ' · ⚔️ Battle earned!' : ''}</div></div>
+      <div class="gains">+${R.lastSilk} 🕸️ · +${R.lastXP} XP${leagueOn() && teamSpiders().length > 1 ? ' (whole team)' : ''}${R.lastHeal ? ` · ❤️ +${R.lastHeal}` : ''}${R.lastTicket ? ' · ⚔️ Battle earned!' : ''}</div></div>
       <button class="btn big green" id="next">Next ➜</button>`;
     const mini = $('.mini-sp'); mini && mini.classList.add('hop');
     $('.pr-meters').innerHTML = hpBar(s.hp, maxHP(s), 'small') + xpBar(s);
@@ -539,6 +571,14 @@ function reward(firstTry, tier) {
   bumpSilk(silk);
   const levels = giveXP(s, xp);
   const healed = heal(s, HEAL_FRAC);
+  if (leagueOn()) {
+    // The whole League team trains and heals together.
+    for (const t of teamSpiders()) {
+      if (t === s) continue;
+      const lv = giveXP(t, xp); heal(t, HEAL_FRAC);
+      if (lv.length) (R.teamLevels ||= []).push(`${displayName(t)} reached level ${t.level}!`);
+    }
+  }
   let ticket = false;
   S.ticketProgress += 1;
   if (S.ticketProgress >= TICKET_EVERY) {
@@ -568,6 +608,7 @@ function results() {
       <ul class="gains-list">
         <li>🕸️ +${R.silk} silk</li>
         <li>⭐ +${R.xp} XP${R.levels.length ? ` · reached level ${s.level}!` : ''}</li>
+        ${(R.teamLevels || []).map((x) => `<li>🏆 ${esc(x)}</li>`).join('')}
         ${R.healed ? `<li>❤️ healed ${R.healed} HP${s.resting ? '' : ''}</li>` : ''}
         ${R.tickets ? `<li>⚔️ +${R.tickets} battle${R.tickets > 1 ? 's' : ''} earned</li>` : ''}
         ${starsNow > R.starsBefore ? `<li>🌟 +${starsNow - R.starsBefore} topic star${starsNow - R.starsBefore > 1 ? 's' : ''}!</li>` : ''}
@@ -729,36 +770,115 @@ function battle(predatorId) {
   s.battles = (s.battles || 0) + 1;
   persist();
   B = createBattle(s, predatorId);
-  const sp = SPIDER_BY_ID[s.speciesId], P = PREDATORS[predatorId];
-  const M = MATCH[B.match];
-  const panel = (who, name, style, lvl) => `<div class="panel ${who}-panel">
+  const P = PREDATORS[predatorId];
+  const first = B.foeFirst ? `⚡ ${P.name} is faster (speed ${B.foe.speed} vs ${B.me.stats.speed}) and goes first!` : `⚡ ${B.me.name} is faster (speed ${B.me.stats.speed} vs ${B.foe.speed}) and goes first!`;
+  battleScreen(`A wild ${P.name} appears! ${first}`);
+}
+
+// League den: your team against a line of predators.
+function denBattle() {
+  const lg = L(); const den = nextDen(lg);
+  const team = teamSpiders().filter((t) => !t.resting && t.hp > 0);
+  if (S.tickets <= 0 || !team.length) return go('league');
+  S.tickets -= 1;
+  team.forEach((t) => { t.battles = (t.battles || 0) + 1; });
+  persist();
+  const foes = foesFor(den, team.length);
+  B = createTeamBattle(team, foes, denPower(den, avgLevel(team), lg.round, team.length));
+  B.den = den;
+  const first = B.foeFirst ? `${B.foe.name} is faster and goes first!` : `${B.me.name} is faster and goes first!`;
+  battleScreen(`${den.champion ? '👑 The Champion den!' : `${den.name} den!`} ${foes.length === 1 ? 'One predator' : `${foes.length} predators, one after another`}. ${first}`);
+}
+
+function battlePanel(who) {
+  const isFoe = who === 'foe';
+  const name = isFoe ? B.foe.name : esc(B.me.name);
+  const style = isFoe ? B.foe.style : B.me.style;
+  const lvl = isFoe ? B.foe.level : B.me.level;
+  return `<div class="panel ${who}-panel">
       <div class="pname"><b>${name}</b><span>${STYLES[style].icon} Lv ${lvl}</span></div>
       <div id="${who}-hp"></div><div class="badges" id="${who}-badges"></div></div>`;
+}
+
+function arenaHTML() {
+  return `${battlePanel('foe')}
+      <div class="fighter foe" id="foe-art">${predatorSVG(PREDATORS[B.foe.predatorId].look, { size: 150 })}</div>
+      <div class="fighter me" id="me-art">${spiderSVG(SPIDER_BY_ID[B.me.speciesId].look, { size: 150, anim: 'idle' })}</div>
+      ${battlePanel('me')}`;
+}
+
+// Little rows of portraits: the predators still to come and your team (team battles only).
+function lineupHTML() {
+  if (!B.team) return '';
+  const foes = B.foes.map((f, i) => `<span class="lu ${i < B.foeIndex ? 'gone' : i === B.foeIndex ? 'now' : ''}">${predatorSVG(PREDATORS[f.predatorId].look, { size: 34, drawn: true })}</span>`).join('');
+  const mine = B.team.map((t, i) => { const hp = i === B.active ? B.me.hp : t.hp; return `<span class="lu ${hp <= 0 ? 'gone' : i === B.active ? 'now' : ''}">${spiderSVG(SPIDER_BY_ID[t.spider.speciesId].look, { size: 34, drawn: true })}<i style="width:${Math.round((Math.max(0, hp) / maxHP(t.spider)) * 100)}%"></i></span>`; }).join('');
+  return `<div class="lineup"><div><small>Your team</small>${mine}</div><div><small>Predators</small>${foes}</div></div>`;
+}
+
+function renderArena() {
+  $('#arena').innerHTML = arenaHTML();
+  const M = MATCH[B.match];
+  $('#match').className = `match-chip match-${B.match}`;
+  $('#match').textContent = `${M.icon} ${M.label}`;
+  const lu = $('#lineup'); if (lu) lu.innerHTML = lineupHTML();
+}
+
+function battleScreen(intro) {
+  const M = MATCH[B.match];
   app.innerHTML = `<main class="screen battle">
-    <div class="bhead"><span class="round" id="round">Round 1</span><span class="match-chip match-${B.match}">${M.icon} ${M.label}</span><button class="help-btn" id="b-help" aria-label="How battles work">❓</button></div>
-    <div class="arena">
-      ${panel('foe', P.name, B.foe.style, B.foe.level)}
-      <div class="fighter foe" id="foe-art">${predatorSVG(P.look, { size: 150 })}</div>
-      <div class="fighter me" id="me-art">${spiderSVG(sp.look, { size: 150, anim: 'idle' })}</div>
-      ${panel('me', esc(displayName(s)), sp.style, s.level)}
-    </div>
-    <div class="msgbox" id="msg">A wild ${P.name} appears!</div>
+    <div class="bhead"><span class="round" id="round">Round 1</span><span class="match-chip match-${B.match}" id="match">${M.icon} ${M.label}</span><button class="help-btn" id="b-help" aria-label="How battles work">❓</button></div>
+    <div class="arena" id="arena">${arenaHTML()}</div>
+    ${B.team ? `<div id="lineup">${lineupHTML()}</div>` : ''}
+    <div class="msgbox" id="msg"></div>
     <div class="scout" id="scout"></div>
     <div class="moves" id="moves"></div>
-    <div class="bfoot"><span id="next-unlock"></span><button class="link-btn" id="run-btn">🏃 Run away</button></div>
+    <div class="bfoot"><span id="next-unlock"></span>${B.team ? '<button class="link-btn swap-btn" id="swap-btn">🔄 Swap spider</button>' : ''}<button class="link-btn" id="run-btn">🏃 Run away</button></div>
   </main>`;
   $('#b-help').addEventListener('click', () => battleGuide());
   $('#run-btn').addEventListener('click', () => pickMove('run'));
+  const sw = $('#swap-btn'); sw && sw.addEventListener('click', () => { if (!busy && !B.over && B.phase === 'me') swapPicker(false); });
   updateBattleUI();
   sfx('hiss');
-  const first = B.foeFirst ? `⚡ ${P.name} is faster (speed ${B.foe.speed} vs ${B.me.stats.speed}) and goes first!` : `⚡ ${B.me.name} is faster (speed ${B.me.stats.speed} vs ${B.foe.speed}) and goes first!`;
-  $('#msg').textContent = `A wild ${P.name} appears! ${first}`;
+  $('#msg').textContent = intro;
   const start = async () => {
-    if (B.foeFirst) { busy = true; $$('.move').forEach((b) => { b.disabled = true; }); await pause(1800); await runFoeTurn(); busy = false; if (B.over) return battleEnd(); updateBattleUI(); }
+    if (B.foeFirst) { busy = true; $$('.move').forEach((b) => { b.disabled = true; }); await pause(1800); await runFoeTurn(); busy = false; if (B.over) return battleEnd(); updateBattleUI(); if (B.needSwap) return swapPicker(true); }
     else await pause(1200);
     yourTurn();
   };
-  if (!S.settings.battleGuideSeen) battleGuide(start); else start();
+  const guides = () => (!S.settings.battleGuideSeen ? battleGuide(() => (B.team && !S.settings.denGuideSeen ? denGuide(start) : start())) : B.team && !S.settings.denGuideSeen ? denGuide(start) : start());
+  guides();
+}
+
+function denGuide(onDone) {
+  const m = modal(`<div class="guide"><h2>🏆 Den battles</h2>
+    <p>In a den you fight the predators <b>one after another</b>. Your team stays hurt between them, so think ahead!</p>
+    <p>🔄 <b>Swap spider</b> brings in a teammate with a better type. Swapping uses your turn.</p>
+    <p>If a spider gets worn out, you pick the next one for free. Beat every predator to win the badge!</p>
+    ${triangleHTML()}</div>
+    <button class="btn big green" id="dg-go">Let's go! ⚔️</button>`, { cls: 'tall' });
+  m.el.querySelector('#dg-go').addEventListener('click', () => { S.settings.denGuideSeen = true; persist(); m.close(); onDone && onDone(); });
+}
+
+// Choose a teammate to bring in. forced = your spider was worn out (free, and you must pick).
+function swapPicker(forced) {
+  const bench = benchOf(B);
+  if (!bench.length) return toast('No other spider can fight right now.');
+  const m = modal(`<h2>${forced ? 'Choose your next spider' : 'Swap spider?'}</h2>
+    <p class="sub">${forced ? 'This one is free.' : 'Swapping uses your turn.'} Against <b>${B.foe.name}</b> ${stylePill(B.foe.style)}:</p>
+    <div class="swap-list">${bench.map((t) => { const sp = SPIDER_BY_ID[t.spider.speciesId]; const k = battleMatch(sp.id, B.foe.predatorId).kind; const M = MATCH[k];
+      return `<button class="swap-card" data-i="${t.i}">${spiderSVG(sp.look, { size: 64, drawn: true })}<div><b>${esc(displayName(t.spider))}</b> ${stylePill(sp.style)}
+        ${hpBar(t.hp, maxHP(t.spider), 'small')}<span class="pill match-${k}">${M.icon} ${M.label}</span></div></button>`; }).join('')}</div>
+    ${forced ? '' : '<button class="btn big ghost" data-close>Keep fighting</button>'}`, { cls: 'tall' });
+  if (forced) m.el.addEventListener('click', (e) => { if (e.target === m.el) e.stopPropagation(); });
+  m.el.querySelectorAll('.swap-card').forEach((c) => c.addEventListener('click', () => { m.el.remove(); doSwap(Number(c.dataset.i)); }));
+}
+
+async function doSwap(idx) {
+  if (busy) return;
+  busy = true;
+  $$('.move').forEach((b) => { b.disabled = true; });
+  for (const ev of swapIn(B, idx)) await playEvent(ev);
+  await afterMine();
 }
 
 // Start of your turn: you know the predator's habit, never its next move.
@@ -813,6 +933,8 @@ function updateBattleUI() {
       <span class="mi">${m.icon}</span><b>${esc(m.name)}</b><strong class="num">${moveNumbers(m)}</strong>${Number.isFinite(m.left) ? `<i class="uses">${m.left}</i>` : ''}</button>`).join('');
   $$('.move').forEach((b) => b.addEventListener('click', () => pickMove(b.dataset.m)));
   $('#run-btn').disabled = B.over;
+  const sw = $('#swap-btn'); if (sw) sw.disabled = B.over || !benchOf(B).length;
+  const lu = $('#lineup'); if (lu) lu.innerHTML = lineupHTML();
 }
 
 // First tap explains the move, second tap uses it.
@@ -848,6 +970,20 @@ function setTurn(who) {
 async function playEvent(ev) {
   if (ev.text) $('#msg').textContent = ev.text.trim();
   if (ev.anim === 'announce') { await pause(800); return; }
+  if (ev.anim === 'swapin' || ev.anim === 'nextfoe') {
+    await pause(ev.anim === 'nextfoe' ? 1200 : 400);
+    renderArena(); updateBattleUI(); $('#msg').textContent = ev.text.trim();
+    if (busy) { $$('.move').forEach((b) => { b.disabled = true; }); $('#run-btn').disabled = true; const sw = $('#swap-btn'); if (sw) sw.disabled = true; }
+    sfx('hiss');
+    await pause(1100);
+    return;
+  }
+  if (ev.anim === 'faint') {
+    replay(artOf('me'), 'stunned');
+    sfx('lose');
+    await pause(1400);
+    return;
+  }
   if (ev.anim === 'hit') {
     const attacker = ev.target === 'foe' ? 'me' : 'foe';
     replay(artOf(attacker), 'lunge');
@@ -910,24 +1046,32 @@ async function doMove(id) {
   // 1. Your move plays out completely
   setTurn('me');
   for (const ev of playerTurn(B, id)) await playEvent(ev);
+  await afterMine();
+}
+
+// After your move (or swap): the predator's turn, unless the battle ended or a new predator just came in.
+async function afterMine() {
   if (B.over) { busy = false; return battleEnd(); }
+  if (B.phase === 'me') { busy = false; updateBattleUI(); return yourTurn(); }
   // 2. The predator picks its move (hidden until now)
   await runFoeTurn();
   // 3. Paralyzed? That turn is skipped and the predator goes again.
-  while (!B.over && B.me.stunned > 0) {
+  while (!B.over && !B.needSwap && B.me.stunned > 0) {
     setTurn('me');
     for (const ev of playerTurn(B, 'bite')) await playEvent(ev);
-    if (B.over) break;
+    if (B.over || B.phase === 'me') break;
     await runFoeTurn();
   }
   busy = false;
   if (B.over) return battleEnd();
-  // 4. Back to you
   updateBattleUI();
+  if (B.needSwap) return swapPicker(true);
+  // 4. Back to you
   yourTurn();
 }
 
 function battleEnd() {
+  if (B.team) return denEnd();
   const s = S.spiders.find((x) => x.id === B.spiderId);
   s.hp = Math.max(0, B.me.hp);
   let html = '';
@@ -959,6 +1103,134 @@ function battleEnd() {
   hg && hg.addEventListener('click', () => { m.close(); go('topics'); });
   m.el.querySelector('#home-go').addEventListener('click', () => { m.close(); go('home'); });
   if (levels.length) celebrateLevels(s, levels);
+}
+
+// ---------- spider league ----------
+
+function denEnd() {
+  const lg = L(); const den = B.den;
+  for (const t of teamHp(B)) {
+    const sp = S.spiders.find((x) => x.id === t.spiderId);
+    if (!sp) continue;
+    sp.hp = t.hp;
+    if (sp.hp <= 0) sp.resting = true;
+  }
+  const team = B.team.map((t) => S.spiders.find((x) => x.id === t.spiderId)).filter(Boolean);
+  const lead = team[0];
+  let html = '';
+  const ups = [];
+  if (B.result === 'win') {
+    const rw = denReward(den, lg.round, team.length);
+    bumpSilk(rw.silk);
+    team.forEach((t) => { const lv = giveXP(t, rw.xp); if (lv.length) ups.push([t, lv]); t.wins = (t.wins || 0) + 1; });
+    lg.wins += 1;
+    const wasRound = lg.round;
+    if (den.champion) { lg.champion += 1; lg.round += 1; lg.cleared = 0; } else lg.cleared += 1;
+    sfx('win'); confetti();
+    html = den.champion
+      ? `<h2>👑 League Champion!</h2><div class="big-badge champ" style="--c:${den.color}">👑</div>
+        <p class="big-text">Your team beat the toughest predators in the world!</p>
+        <p>+${rw.silk} 🕸️ silk · +${rw.xp} XP for each spider</p>
+        <p class="sub">League round ${lg.round} starts now, with tougher predators and bigger prizes.</p>`
+      : `<h2>You earned a badge! 🏅</h2><div class="big-badge" style="--c:${den.color}">${DENS.indexOf(den) + 1}</div>
+        <p class="big-text">${den.name} badge${wasRound > 1 ? ` (round ${wasRound})` : ''}</p>
+        <p>+${rw.silk} 🕸️ silk · +${rw.xp} XP for each spider</p>
+        <p class="sub">${lg.cleared >= BADGES ? 'All 8 badges! Next: the 👑 Champion.' : `Next den: ${nextDen(lg).name}.`}</p>`;
+  } else if (B.result === 'lose') {
+    lg.losses += 1;
+    sfx('lose');
+    html = `<h2>Time to rest 💤</h2><div class="stage leafy resting">${spiderSVG(SPIDER_BY_ID[lead.speciesId].look, { size: 140 })}</div>
+      <p>The ${den.name} den was too tough this time. Heal your team with math, then try again!</p>
+      <p class="sub">Tips: every right answer makes the whole team stronger, and bringing a spider with a better type 💪 helps a lot.</p>`;
+  } else {
+    html = `<h2>Escaped!</h2><p>Your team got away safely. The den will be waiting.</p>`;
+  }
+  S.battles.push({ at: Date.now(), spider: lead.speciesId, foe: den.id, den: true, result: B.result, rounds: B.round });
+  if (S.battles.length > 60) S.battles.shift();
+  persist();
+  const m = modal(`<div class="levelup">${html}<div class="row-btns">
+      ${B.result === 'lose' ? '<button class="btn big green" id="heal-go">🩹 Heal with math</button>' : '<button class="btn big green" id="lg-go">🏆 League</button>'}
+      <button class="btn big ghost" id="home-go">Home</button></div></div>`);
+  const hg = m.el.querySelector('#heal-go');
+  if (hg) hg.addEventListener('click', () => { m.close(); go('topics'); });
+  const lgo = m.el.querySelector('#lg-go');
+  if (lgo) lgo.addEventListener('click', () => { m.close(); go('league'); });
+  m.el.querySelector('#home-go').addEventListener('click', () => { m.close(); go('home'); });
+  const chain = (i) => { if (i < ups.length) celebrateLevels(ups[i][0], ups[i][1], () => chain(i + 1)); };
+  chain(0);
+}
+
+function league() {
+  if (!leagueOn()) return go('home');
+  const lg = L(); const team = teamSpiders(); const den = nextDen(lg);
+  const ready = team.filter((t) => !t.resting && t.hp > 0);
+  const foes = foesFor(den, ready.length || team.length);
+  const lvl = avgLevel(ready.length ? ready : team);
+  const rec = recLevel(den, lg.round);
+  const hurt = ready.some((t) => t.hp < maxHP(t));
+  const rw = denReward(den, lg.round, Math.max(1, ready.length));
+  let block = '';
+  if (!ready.length) block = '💤 Your whole team is resting. Answer math questions to heal them!';
+  else if (S.tickets <= 0) block = `Answer ${TICKET_EVERY - S.ticketProgress} more question${TICKET_EVERY - S.ticketProgress === 1 ? '' : 's'} right to earn a battle!`;
+  app.innerHTML = `${topBar('Spider League', 'home')}
+  <main class="screen league">
+    <section class="card">
+      <div class="lc-head"><b>${lg.round > 1 ? `League round ${lg.round}` : 'Badges'}</b><span>${Math.min(lg.cleared, BADGES)} of ${BADGES}${lg.champion ? ` · 👑 Champion ×${lg.champion}` : ''}</span></div>
+      <div class="badge-track">${DENS.map((d, i) => `<div class="bt"><span class="lbadge ${i < lg.cleared ? 'won' : i === lg.cleared ? 'next' : ''} ${d.champion ? 'champ' : ''}" style="--c:${d.color}">${d.champion ? '👑' : i + 1}</span><small>${d.champion ? 'Champion' : d.name}</small></div>`).join('')}</div>
+    </section>
+    <section class="card">
+      <div class="lc-head"><b>Your team</b><button class="btn small ghost" id="team-edit">✏️ Change team</button></div>
+      <div class="team-grid">${Array.from({ length: TEAM_MAX }, (_, i) => {
+        const t = team[i];
+        if (!t) return `<button class="team-slot empty" data-edit="1"><span>＋</span><small>${S.spiders.length > team.length ? 'Add a spider' : 'Adopt more spiders in the Den'}</small></button>`;
+        const sp = SPIDER_BY_ID[t.speciesId];
+        return `<div class="team-slot ${t.resting ? 'resting' : ''}"><div class="ts-art">${spiderSVG(sp.look, { size: 76, drawn: true })}${t.resting ? '<i>💤</i>' : ''}</div><b>${esc(displayName(t))}</b>${stylePill(sp.style)}<small>Lv ${t.level}</small>${hpBar(t.hp, maxHP(t), 'small')}</div>`;
+      }).join('')}</div>
+      <div class="sub center">Mix types so you always have a good match:</div>${triangleHTML()}
+    </section>
+    <section class="card den-next" style="--c:${den.color}">
+      <div class="dn-head"><span class="lbadge next ${den.champion ? 'champ' : ''}" style="--c:${den.color}">${den.champion ? '👑' : DENS.indexOf(den) + 1}</span><div><h2>${den.champion ? 'The Champion' : `${den.name} den`}</h2><span class="sub">${den.place}</span></div></div>
+      <p class="sub">${foes.length === 1 ? 'One predator.' : `${foes.length} predators, one after another.`} You face one predator for each spider you bring.</p>
+      <div class="dn-foes">${foes.map((pid) => { const P = PREDATORS[pid]; return `<div class="dn-foe">${predatorSVG(P.look, { size: 84, drawn: true })}<b>${P.name}</b>${stylePill(PRED_STYLE[P.type])}<small>${FOE_KINDS[P.type].icon} ${FOE_KINDS[P.type].big}</small></div>`; }).join('')}</div>
+      <p class="lvl-note ${lvl >= rec ? 'ok' : 'low'}">${lvl >= rec ? '💪' : '📈'} Best for team level <b>${rec}</b> or higher. Your team: <b>${lvl}</b>.${lvl < rec ? ' Hunt for flies to level up first, or try it anyway!' : ''}</p>
+      ${hurt ? '<p class="hp-warn">❤️ Some of your team is hurt. Answer math questions to heal up first!</p>' : ''}
+      <p class="sub center">Prize: 🏅 badge · 🕸️ ${rw.silk} silk · +${rw.xp} XP for each spider</p>
+      ${block ? `<p class="hp-warn">${block}</p>` : ''}
+      <button class="btn big red" id="den-go" ${block ? 'disabled' : ''}>⚔️ Fight the den${S.tickets > 0 ? ` (${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready)` : ''}</button>
+    </section>
+    <p class="center"><button class="btn small ghost" id="wild-go">🌿 Wild battle instead</button></p>
+  </main>`;
+  bindTopBar();
+  $('#team-edit').addEventListener('click', teamPicker);
+  $$('[data-edit]').forEach((b) => b.addEventListener('click', () => (S.spiders.length > team.length ? teamPicker() : go('den'))));
+  $('#den-go').addEventListener('click', () => { if (!block) { sfx('tap'); go('denBattle'); } });
+  $('#wild-go').addEventListener('click', () => {
+    const s = active();
+    if (s.resting || s.hp <= 0) return toast(`${esc(displayName(s))} is resting. Answer questions to heal it! 🩹`);
+    if (S.tickets <= 0) return toast('Answer more questions right to earn a battle!');
+    go('hunt');
+  });
+}
+
+function teamPicker() {
+  const lg = L(); teamSpiders();
+  const pick = [...lg.team];
+  const m = modal(`<h2>Choose your team</h2><p class="sub">Pick up to ${TEAM_MAX} spiders. The first one leads.</p><div class="pick-grid" id="pick-grid"></div>
+    <div class="row-btns"><button class="btn big green" id="pick-done">Done</button></div>`, { cls: 'tall' });
+  const draw = () => {
+    m.el.querySelector('#pick-grid').innerHTML = S.spiders.map((t) => {
+      const sp = SPIDER_BY_ID[t.speciesId]; const n = pick.indexOf(t.id);
+      return `<button class="pick-card ${n >= 0 ? 'sel' : ''} ${t.resting ? 'resting' : ''}" data-id="${t.id}">${n >= 0 ? `<i class="pk-n">${n + 1}</i>` : ''}${spiderSVG(sp.look, { size: 70, drawn: true })}<b>${esc(displayName(t))}</b>${stylePill(sp.style)}<small>Lv ${t.level}${t.resting ? ' · 💤' : ''}</small></button>`;
+    }).join('');
+    m.el.querySelectorAll('.pick-card').forEach((c) => c.addEventListener('click', () => {
+      const id = c.dataset.id; const n = pick.indexOf(id);
+      if (n >= 0) { if (pick.length > 1) pick.splice(n, 1); else toast('Your team needs at least one spider.'); }
+      else if (pick.length < TEAM_MAX) pick.push(id); else toast(`A team has up to ${TEAM_MAX} spiders. Tap one to take it out first.`);
+      sfx('tap'); draw();
+    }));
+  };
+  draw();
+  m.el.querySelector('#pick-done').addEventListener('click', () => { lg.team = pick; persist(); m.close(); league(); });
 }
 
 // ---------- bonus round ----------
@@ -1036,6 +1308,7 @@ function parent() {
         <div><b>${S.bestStreak}</b><small>best streak</small></div>
         <div><b>${S.spiders.length}/${SPIDERS.length}</b><small>spiders</small></div>
         <div><b>${wins}/${S.battles.length}</b><small>battles won</small></div>
+        ${leagueOn() ? `<div><b>${Math.min(L().cleared, BADGES)}/${BADGES}${L().champion ? ` 👑${L().champion}` : ''}</b><small>League badges</small></div>` : ''}
       </div>
     </section>
     <section class="card">
@@ -1059,6 +1332,7 @@ function parent() {
       <label>Starting level for new topics
         <select id="set-tier">${[1, 2, 3].map((t) => `<option value="${t}" ${S.settings.startTier === t ? 'selected' : ''}>${TIER_NAMES[t]}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="set-unlock" ${S.settings.unlockAll ? 'checked' : ''}> Unlock all spiders (testing)</label>
+      <label class="chk"><input type="checkbox" id="set-classic" ${S.settings.classic ? 'checked' : ''}> Classic game (turn off the Spider League)</label>
       <div class="row-btns">
         <button class="btn small green" id="set-save">Save</button>
         <button class="btn small ghost" id="give">+200 silk & 3 battles (testing)</button>
@@ -1074,6 +1348,7 @@ function parent() {
     setPlayerName(S.player);
     S.settings.startTier = Number($('#set-tier').value);
     S.settings.unlockAll = $('#set-unlock').checked;
+    S.settings.classic = $('#set-classic').checked;
     persist(); toast('Saved');
   });
   $('#give').addEventListener('click', () => { S.silk += 200; S.tickets = TICKET_MAX; persist(); toast('Added 200 silk and 3 battles'); });
