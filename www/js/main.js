@@ -1,8 +1,8 @@
 import { TOPICS, TOPIC_BY_ID, makeQuestion, checkAnswer, topicStat, record, starsFor, quickFact, TIER_NAMES, setPlayerName, fr } from './math.js';
-import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt, power, maxHP, makeSpider, displayName, movesFor, giveXP, heal, answersToWake, DANGER_LABEL } from './spiders.js';
+import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt, power, maxHP, makeSpider, displayName, movesFor, giveXP, heal, answersToWake, DANGER_LABEL, STYLES, PRED_STYLE } from './spiders.js';
 import { spiderSVG, predatorSVG } from './art.js';
 import { PHOTOS, photoCredit } from './photos.js';
-import { createBattle, playerTurn, foeTurn, run as runAway, winReward } from './battle.js';
+import { createBattle, playerTurn, foeTurn, run as runAway, winReward, battleMatch, intentInfo, effects, MATCH, FOE_KINDS } from './battle.js';
 import { load, save, reset } from './storage.js';
 import { sfx, speak, configure, stopSpeaking, canSpeak } from './audio.js';
 import { coinSVG, COINS, blocksSVG } from './visuals.js';
@@ -157,7 +157,7 @@ function welcome() {
     <div class="starter">
       ${starters.map((sp) => `<button class="starter-card" data-id="${sp.id}">
         ${spiderSVG(sp.look, { size: 130 })}
-        <b>${sp.name}</b><span class="sub">${sp.fact.split('.')[0]}.</span></button>`).join('')}
+        <b>${sp.name}</b>${stylePill(sp.style)}<span class="sub">${sp.fact.split('.')[0]}.</span></button>`).join('')}
     </div>
     <button class="btn big green" id="start" disabled>Let's go!</button>
   </main>`;
@@ -192,7 +192,7 @@ function home() {
   <main class="screen home">
     <section class="card spider-card">
       <div class="sc-head">
-        <div><h2>${esc(displayName(s))}</h2><span class="sub"><i>${sp.sci}</i> · Rank ${sp.rank} of ${SPIDERS.length}</span></div>
+        <div><h2>${esc(displayName(s))}</h2><span class="sub"><i>${sp.sci}</i> · Rank ${sp.rank} of ${SPIDERS.length}</span> ${stylePill(sp.style)}</div>
         <button class="btn small ghost" id="info">ℹ️ Facts</button>
       </div>
       <div class="stage leafy ${s.resting ? 'resting' : ''}" id="stage">${spiderSVG(sp.look, { size: 230, anim: s.resting ? '' : 'idle' })}${s.resting ? '<div class="zzz">💤</div>' : ''}</div>
@@ -243,6 +243,7 @@ function factCard(sp, owned = true) {
     ${owned && PHOTOS[sp.id] ? `<p class="photo-credit">${photoCredit(sp.id)}</p>` : ''}
     <h2>${sp.name}</h2>
     <p class="sub"><i>${sp.sci}</i> · Rank ${sp.rank} of ${SPIDERS.length} · Power ${power(st)}</p>
+    <p>${stylePill(sp.style)} <span class="sub">${STYLES[sp.style].why}</span></p>
     <dl>
       <dt>📏 Size</dt><dd>${sp.size}</dd>
       <dt>🌎 Lives</dt><dd>${sp.home}</dd>
@@ -663,18 +664,60 @@ function spiderSheet(s) {
 
 // ---------- battles ----------
 
+function stylePill(style) { return `<span class="style-pill st-${style}">${STYLES[style].icon} ${STYLES[style].name}</span>`; }
+
 function battleSelect() {
   const s = active();
   const sp = SPIDER_BY_ID[s.speciesId];
   app.innerHTML = `${topBar('Choose a battle', 'home')}
   <main class="screen hunt">
-    <p class="hint-text">These are real enemies of the <b>${sp.name}</b>. Pick one to battle! (${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready)</p>
+    <p class="hint-text">These are real enemies of the <b>${sp.name}</b> ${stylePill(sp.style)}. Pick one to battle! (${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready)</p>
+    ${triangleHTML()}
     <div class="pred-list">
-      ${sp.predators.map((pid) => { const P = PREDATORS[pid]; return `<button class="pred-card" data-p="${pid}">${predatorSVG(P.look, { size: 110 })}<div><b>${P.name}</b><small>${P.fact}</small><span class="pill">Lv ${s.level}</span></div></button>`; }).join('')}
+      ${sp.predators.map((pid) => {
+        const P = PREDATORS[pid]; const mt = battleMatch(sp.id, pid); const M = MATCH[mt.kind];
+        return `<button class="pred-card" data-p="${pid}">${predatorSVG(P.look, { size: 110 })}<div><b>${P.name}</b> ${stylePill(mt.theirs)}<small>${P.fact}</small>
+          <span class="pill match-${mt.kind}">${M.icon} ${M.label}${mt.kind === 'weak' ? ' · bonus prize' : ''}</span></div></button>`;
+      }).join('')}
     </div>
   </main>`;
   bindTopBar();
   $$('.pred-card').forEach((b) => b.addEventListener('click', () => { sfx('hiss'); go('battle', b.dataset.p); }));
+}
+
+function triangleHTML() {
+  return `<div class="triangle"><span>${STYLES.trap.icon} Trap</span> beats <span>${STYLES.speed.icon} Speed</span> beats <span>${STYLES.tank.icon} Tank</span> beats <span>${STYLES.trap.icon} Trap</span></div>`;
+}
+
+function battleGuide(onDone) {
+  const steps = [
+    `<h2>⚔️ How battles work</h2><p>You and the predator take turns. On your turn, pick a move. Then the predator moves.</p>
+     <p>👀 <b>Watch the bubble over the predator.</b> It shows what it will do next:</p>
+     <ul class="guide-list"><li>⚔️ a normal attack</li><li>💥 a BIG attack</li><li>🪨 it will guard (your bites do half)</li></ul>`,
+    `<h2>🛡️ Your moves</h2><ul class="guide-list">
+     <li>🦷 <b>Bite</b>: a normal attack.</li>
+     <li>🛡️ <b>Shield</b>: blocks the next attack completely and heals a little. Use it when 💥 a BIG attack is coming!</li>
+     <li>🕸️ <b>Web Wrap</b> (Level 3): the enemy loses its next move. Great against 💥.</li>
+     <li>🧪 <b>Venom Bite</b> (Level 5): poison hurts for 3 turns, even through a guard.</li>
+     <li>⭐ <b>Special move</b> (Level 8): every spider has its own.</li></ul>`,
+    `<h2>🔺 Types</h2><p>Every spider and predator has a type, from how it really hunts:</p>${triangleHTML()}
+     <ul class="guide-list"><li>🕸️ <b>Trap</b> beats ⚡ Speed: webs catch fast fliers like wasps and birds.</li>
+     <li>⚡ <b>Speed</b> beats 🛡️ Tank: too quick for big, heavy enemies like centipedes.</li>
+     <li>🛡️ <b>Tank</b> beats 🕸️ Trap: too big and tough for sticky tongues (frogs, lizards).</li></ul>
+     <p>💪 A great match hits harder. ⚠️ A tough match is harder, but the prize is bigger.</p>
+     <p class="sub">Little badges under the health bars show poison ☠️, stuck 🕸️, shield 🛡️ and more. Tap one to see what it does.</p>`,
+  ];
+  let i = 0;
+  const m = modal(`<div class="guide" id="guide"></div><div class="row-btns"><button class="btn big green" id="g-next">Next ▶</button></div>`, { cls: 'tall' });
+  const show = () => {
+    m.el.querySelector('#guide').innerHTML = steps[i] + `<p class="sub center">${i + 1} of ${steps.length}</p>`;
+    m.el.querySelector('#g-next').textContent = i === steps.length - 1 ? "Let's battle! ⚔️" : 'Next ▶';
+  };
+  show();
+  m.el.querySelector('#g-next').addEventListener('click', () => {
+    if (i < steps.length - 1) { i++; show(); return; }
+    S.settings.battleGuideSeen = true; persist(); m.close(); if (onDone) onDone();
+  });
 }
 
 let B = null;
@@ -686,23 +729,29 @@ function battle(predatorId) {
   persist();
   B = createBattle(s, predatorId);
   const sp = SPIDER_BY_ID[s.speciesId], P = PREDATORS[predatorId];
+  const M = MATCH[B.match];
   app.innerHTML = `<main class="screen battle">
     <div class="arena">
+      <button class="help-btn" id="b-help" aria-label="How battles work">❓</button>
       <div class="foe-side">
-        <div class="tag"><b>${P.name}</b> <span>Lv ${B.foe.level}</span><div id="foe-hp"></div></div>
-        <div class="fighter foe" id="foe-art">${predatorSVG(P.look, { size: 170 })}</div>
+        <div class="tag"><b>${P.name}</b> <span>Lv ${B.foe.level} ${STYLES[B.foe.style].icon}</span><div id="foe-hp"></div><div class="badges" id="foe-badges"></div><span class="match-line match-${B.match}">${M.icon} ${M.label}</span></div>
+        <div class="fighter foe" id="foe-art">${predatorSVG(P.look, { size: 170 })}<div class="intent" id="intent"></div></div>
       </div>
       <div class="me-side">
         <div class="fighter me" id="me-art">${spiderSVG(sp.look, { size: 170, anim: 'idle' })}</div>
-        <div class="tag"><b>${esc(displayName(s))}</b> <span>Lv ${s.level}</span><div id="me-hp"></div><div id="me-status" class="status"></div></div>
+        <div class="tag"><b>${esc(displayName(s))}</b> <span>Lv ${s.level} ${STYLES[sp.style].icon}</span><div id="me-hp"></div><div class="badges" id="me-badges"></div></div>
       </div>
     </div>
-    <div class="msgbox" id="msg">A wild ${P.name} appears! What will ${esc(displayName(s))} do?</div>
+    <div class="msgbox" id="msg">A wild ${P.name} appears!</div>
+    <div class="tipbox" id="tip"></div>
     <div class="moves" id="moves"></div>
   </main>`;
+  $('#b-help').addEventListener('click', () => battleGuide());
   updateBattleUI();
+  showIntent(true);
   setTurn('me');
   sfx('hiss');
+  if (!S.settings.battleGuideSeen) battleGuide();
 }
 
 function setHp(sel, hp, max) {
@@ -715,23 +764,35 @@ function setHp(sel, hp, max) {
   box.querySelector('small').textContent = `${Math.max(0, hp)}/${max}`;
 }
 
-function statusLine() {
-  const st = [];
-  if (B.foe.poison) st.push('🧪 enemy poisoned');
-  if (B.foe.trapped) st.push('🕸️ enemy stuck');
-  if (B.foe.blind) st.push('🌫️ enemy itchy');
-  if (B.me.poison) st.push('🧪 you are poisoned');
-  if (B.me.stunned) st.push('⚡ you are paralyzed');
-  $('#me-status').textContent = st.join(' · ');
+// Effect badges with turn counts. Tap one to read what it does.
+function renderBadges() {
+  const fx = effects(B);
+  const html = (list) => list.map((e, i) => `<button class="badge" data-i="${i}">${e.icon} ${e.label}${e.n ? ` <b>${e.n}</b>` : ''}</button>`).join('');
+  $('#foe-badges').innerHTML = html(fx.foe);
+  $('#me-badges').innerHTML = html(fx.mine);
+  $$('#foe-badges .badge').forEach((b) => b.addEventListener('click', () => toast(fx.foe[b.dataset.i].info, 3200)));
+  $$('#me-badges .badge').forEach((b) => b.addEventListener('click', () => toast(fx.mine[b.dataset.i].info, 3200)));
+}
+
+// The bubble over the predator shows its next move, so every choice has a reason.
+function showIntent(withMessage) {
+  const it = intentInfo(B);
+  const el = $('#intent');
+  el.className = `intent show i-${it.id}`;
+  el.innerHTML = `<small>Next</small>${it.icon}`;
+  if (withMessage) {
+    $('#msg').innerHTML = `${esc(it.text)}<br><b>What will ${esc(B.me.name)} do?</b>`;
+    $('#tip').textContent = it.tip || '';
+  }
 }
 
 function updateBattleUI() {
   setHp('#foe-hp', B.foe.hp, B.foe.maxHp);
   setHp('#me-hp', B.me.hp, B.me.maxHp);
-  statusLine();
+  renderBadges();
   $('#moves').innerHTML = B.over ? '' : `${B.moves.map((m) => `<button class="move ${m.locked ? 'locked' : ''}" data-m="${m.id}" ${m.locked || m.left <= 0 ? 'disabled' : ''}>
-      <span>${m.icon}</span><b>${esc(m.name)}</b><small>${m.locked ? `🔒 Lv ${m.lvl}` : Number.isFinite(m.left) ? `${m.left} left` : ''}</small></button>`).join('')}
-    <button class="move run" data-m="run"><span>🏃</span><b>Run</b><small></small></button>`;
+      <span>${m.icon}</span><b>${esc(m.name)}</b><em>${m.locked ? `🔒 Unlocks at Lv ${m.lvl}` : esc(m.desc)}</em><small>${!m.locked && Number.isFinite(m.left) ? `${m.left} left` : ''}</small></button>`).join('')}
+    <button class="move run" data-m="run"><span>🏃</span><b>Run</b><em>Escape safely. No prize.</em><small></small></button>`;
   $$('.move').forEach((b) => b.addEventListener('click', () => doMove(b.dataset.m)));
 }
 
@@ -756,7 +817,7 @@ function setTurn(who) {
 // Plays one event: the words first, then the motion, then the damage lands.
 async function playEvent(ev) {
   if (ev.text) $('#msg').textContent = ev.text.trim();
-  if (ev.anim === 'announce') { await pause(650); return; }
+  if (ev.anim === 'announce') { await pause(800); return; }
   if (ev.anim === 'hit') {
     const attacker = ev.target === 'foe' ? 'me' : 'foe';
     replay(artOf(attacker), 'lunge');
@@ -765,7 +826,8 @@ async function playEvent(ev) {
     sfx('hit');
     floatNum(ev.target, `−${ev.dmg}`, ev.crit ? 'crit' : '');
     hpOf(ev.target, ev);
-    await pause(900);
+    renderBadges();
+    await pause(1300);
     return;
   }
   if (ev.anim === 'poison') {
@@ -777,42 +839,67 @@ async function playEvent(ev) {
     replay(artOf('me'), 'guarding');
     if (ev.heal) { floatNum('me', `+${ev.heal}`, 'heal'); hpOf('me', ev); }
     sfx('coin');
+  } else if (ev.anim === 'blocked') {
+    replay(artOf('foe'), 'lunge');
+    await pause(260);
+    replay(artOf('me'), 'guarding');
+    floatNum('me', 'BLOCK', 'heal');
+    sfx('coin');
+  } else if (ev.anim === 'foeguard') {
+    replay(artOf('foe'), 'guarding');
+    sfx('tap');
   } else if (ev.anim === 'miss') {
     replay(artOf(ev.who === 'foe' ? 'me' : 'foe'), 'dodge');
+    floatNum(ev.who === 'foe' ? 'me' : 'foe', 'MISS', 'heal');
     sfx('tap');
   } else if (ev.anim === 'stun') {
     replay(artOf(ev.who), 'stunned');
     sfx('tap');
   }
-  statusLine();
-  await pause(1000);
+  renderBadges();
+  await pause(1400);
 }
 
 let busy = false;
+async function runFoeTurn() {
+  await pause(700);
+  setTurn('foe');
+  const it = intentInfo(B);
+  $('#msg').textContent = it.id === 'stuck' ? `${B.foe.name} is stuck…` : `${B.foe.name}'s turn…`;
+  $('#tip').textContent = '';
+  $('#foe-art').classList.add('thinking');
+  await pause(900);
+  $('#foe-art').classList.remove('thinking');
+  for (const ev of foeTurn(B)) await playEvent(ev);
+}
+
 async function doMove(id) {
   if (busy || B.over || B.phase !== 'me') return;
   busy = true;
   $$('.move').forEach((b) => { b.disabled = true; });
+  $('#tip').textContent = '';
   if (id === 'run') { for (const ev of runAway(B)) await playEvent(ev); busy = false; return battleEnd(); }
   // 1. Your move plays out completely
   setTurn('me');
   for (const ev of playerTurn(B, id)) await playEvent(ev);
-  statusLine();
   if (B.over) { busy = false; return battleEnd(); }
-  // 2. Pause, then the predator chooses and attacks
-  await pause(600);
-  setTurn('foe');
-  $('#msg').textContent = `${B.foe.name} is choosing a move…`;
-  $('#foe-art').classList.add('thinking');
-  await pause(1100);
-  $('#foe-art').classList.remove('thinking');
-  for (const ev of foeTurn(B)) await playEvent(ev);
+  // 2. The predator does what its bubble said
+  showIntent(false);
+  await runFoeTurn();
+  // 3. Paralyzed? That turn is skipped and the predator goes again.
+  while (!B.over && B.me.stunned > 0) {
+    setTurn('me');
+    for (const ev of playerTurn(B, 'bite')) await playEvent(ev);
+    if (B.over) break;
+    showIntent(false);
+    await runFoeTurn();
+  }
   busy = false;
   if (B.over) return battleEnd();
-  // 3. Back to you
+  // 4. Back to you, with the predator's next plan showing
   setTurn('me');
-  $('#msg').textContent = B.me.stunned ? `${B.me.name} is paralyzed! Tap a move to try to shake it off.` : `Your turn! What will ${B.me.name} do?`;
   updateBattleUI();
+  showIntent(true);
 }
 
 function battleEnd() {
@@ -821,7 +908,7 @@ function battleEnd() {
   let html = '';
   let levels = [];
   if (B.result === 'win') {
-    const rw = winReward(s.level);
+    const rw = winReward(s.level, B.match);
     bumpSilk(rw.silk);
     levels = giveXP(s, rw.xp);
     s.wins = (s.wins || 0) + 1;

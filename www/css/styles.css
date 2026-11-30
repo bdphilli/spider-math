@@ -363,3 +363,40 @@ table.io th { background: #efe8d6; }
 .credits-list li { margin-bottom: 6px; }
 .fighter .ph { width: 148px; height: 148px; }
 .pred-card .ph, .den-card .ph, .starter-card .ph { flex: 0 0 auto; }
+
+/* ---------- battle clarity ---------- */
+.style-pill { display: inline-block; font-size: 0.75rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin: 2px 0; white-space: nowrap; }
+.st-trap { background: #e6e0f6; color: #4a3a8a; }
+.st-speed { background: #fff2c2; color: #7a5a00; }
+.st-tank { background: #dcebd2; color: #2e5a1e; }
+.triangle { text-align: center; font-size: 0.82rem; font-weight: 700; color: var(--muted); margin: 0 0 10px; }
+.triangle span { color: var(--ink, #2a2620); white-space: nowrap; }
+.pill.match-strong, .match-line.match-strong { background: #d6f2c4; color: #2e6a14; }
+.pill.match-weak, .match-line.match-weak { background: #ffe0cc; color: #9a3a0a; }
+.pill.match-even, .match-line.match-even { background: #eee8da; color: #5a5040; }
+.pred-card .style-pill { margin-left: 4px; }
+.match-banner { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; font-size: 0.78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
+.help-btn { position: absolute; right: 8px; top: 8px; z-index: 3; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255, 253, 246, 0.94); font-size: 1.1rem; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); cursor: pointer; }
+.intent { position: absolute; left: 0; bottom: 0; z-index: 3; height: 46px; padding: 0 10px 0 8px; gap: 4px; border-radius: 999px; display: none; place-items: center; font-size: 1.6rem; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); border: 3px solid #ccc; }
+.intent.show { display: flex; align-items: center; animation: float 1.4s ease-in-out infinite; }
+.intent.i-big { border-color: #e8402a; background: #ffe6e0; animation: float 0.8s ease-in-out infinite, pulseRed 0.8s ease-in-out infinite; }
+.intent.i-guard { border-color: #8a7a5a; }
+.intent.i-attack { border-color: #f08a3a; }
+.intent.i-stuck { border-color: #6a5ac8; }
+@keyframes pulseRed { 50% { box-shadow: 0 0 0 6px rgba(232, 64, 42, 0.3); } }
+.badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-height: 0; }
+.badge { border: 0; border-radius: 999px; background: #efe8da; font: inherit; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; cursor: pointer; }
+.badge b { background: #2a2620; color: #fff; border-radius: 999px; padding: 0 5px; margin-left: 2px; }
+.tipbox { font-size: 0.85rem; font-weight: 700; color: #7a3a0a; text-align: center; min-height: 1.2em; margin: 6px 4px 0; }
+.tipbox:empty { display: none; }
+.move em { display: block; font-style: normal; font-size: 0.68rem; line-height: 1.2; color: var(--muted); margin-top: 2px; }
+.guide-list { text-align: left; padding-left: 1.1em; line-height: 1.4; }
+.guide-list li { margin-bottom: 6px; }
+.guide .triangle { font-size: 0.9rem; }
+.starter-card .style-pill { margin: 4px auto; }
+.screen.battle .moves { grid-template-columns: 1fr 1fr; }
+.screen.battle .move em { text-align: center; }
+.screen.battle .move.run { grid-column: 1 / -1; min-height: 0; flex-direction: row; gap: 8px; justify-content: center; }
+.screen.battle .move.run em { margin: 0; }
+.intent small { font-size: 0.7rem; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+.tag .match-line { font-size: 0.72rem; font-weight: 800; border-radius: 999px; padding: 1px 8px; display: inline-block; margin-top: 4px; }

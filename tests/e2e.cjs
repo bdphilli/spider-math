@@ -109,6 +109,10 @@ const shots = process.argv[3] || null;
   await shot('08-pick-battle');
   await page.click('.pred-card');
   await page.waitForSelector('.arena');
+  await page.waitForSelector('#guide');
+  await page.waitForTimeout(500); await shot('09-guide');
+  for (let i = 0; i < 3; i++) await page.click('#g-next');
+  await page.waitForSelector('.modal-bg', { state: 'detached' });
   await shot('09-battle');
   for (let r = 0; r < 60; r++) {
     if (await page.$('.modal-bg')) break;

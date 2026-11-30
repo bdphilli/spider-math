@@ -169,6 +169,22 @@ const ORDER = [
 ];
 ORDER.forEach(([id, stars, cost], i) => { const sp = SPIDERS.find((x) => x.id === id); sp.rank = i + 1; if (stars) { sp.stars = stars; sp.cost = cost; } });
 SPIDERS.sort((a, b) => a.rank - b.rank);
+
+// Battle types, from how each spider really hunts. Trap beats Speed, Speed beats Tank, Tank beats Trap.
+export const STYLES = {
+  trap: { id: 'trap', icon: '🕸️', name: 'Trapper', beats: 'speed', why: 'Webs and sticky traps catch fast fliers.' },
+  speed: { id: 'speed', icon: '⚡', name: 'Speedster', beats: 'tank', why: 'Too quick for big, heavy enemies.' },
+  tank: { id: 'tank', icon: '🛡️', name: 'Tank', beats: 'trap', why: 'Too big and tough to get stuck in a trap.' },
+};
+const STYLE_OF = {
+  orb: 'trap', golden: 'trap', widow: 'trap', greenbottle: 'trap', funnel: 'trap',
+  zebra: 'speed', peacock: 'speed', wolf: 'speed', huntsman: 'speed', wandering: 'speed', recluse: 'speed', gooty: 'speed',
+  crab: 'tank', rose: 'tank', redknee: 'tank', salmon: 'tank', bigboy: 'tank', goliath: 'tank',
+};
+SPIDERS.forEach((sp) => { sp.style = STYLE_OF[sp.id] || 'tank'; });
+export const PRED_STYLE = { wasp: 'speed', bird: 'speed', lizard: 'trap', frog: 'trap', centipede: 'tank' };
+// 'strong' when a beats b, 'weak' when b beats a, otherwise 'even'.
+export function matchup(a, b) { return STYLES[a].beats === b ? 'strong' : STYLES[b].beats === a ? 'weak' : 'even'; }
 export const SPIDER_BY_ID = Object.fromEntries(SPIDERS.map((s) => [s.id, s]));
 
 export const PREDATORS = {
@@ -215,10 +231,10 @@ export const displayName = (s) => s.nickname || SPIDER_BY_ID[s.speciesId].name;
 export function movesFor(s) {
   const sp = SPIDER_BY_ID[s.speciesId];
   const list = [
-    { id: 'bite', name: 'Bite', icon: '🦷', lvl: 1, uses: Infinity, desc: 'A solid bite. Uses Bite power.' },
-    { id: 'defend', name: 'Defend', icon: '🛡️', lvl: 1, uses: Infinity, desc: 'Brace: take half damage and heal a little. Uses Armor.' },
-    { id: 'web', name: 'Web Wrap', icon: '🕸️', lvl: 3, uses: 3, desc: 'Try to wrap the enemy so it loses a turn. Uses Silk.' },
-    { id: 'venom', name: 'Venom Bite', icon: '🧪', lvl: 5, uses: 2, desc: 'Poisons the enemy for 3 turns. Uses Venom.' },
+    { id: 'bite', name: 'Bite', icon: '🦷', lvl: 1, uses: Infinity, desc: 'A normal attack.' },
+    { id: 'defend', name: 'Shield', icon: '🛡️', lvl: 1, uses: Infinity, desc: 'Blocks the next attack completely and heals a little.' },
+    { id: 'web', name: 'Web Wrap', icon: '🕸️', lvl: 3, uses: 3, desc: 'Wraps the enemy: it loses its next move.' },
+    { id: 'venom', name: 'Venom Bite', icon: '🧪', lvl: 5, uses: 2, desc: 'Poison hurts the enemy for 3 turns, even through its guard.' },
     { id: 'sig', name: sp.signature.name, icon: sp.signature.icon, lvl: 8, uses: 1, desc: sp.signature.desc },
   ];
   return list;
