@@ -24,6 +24,27 @@ export function groupsSVG(groups, each) {
   return `<svg class="qvis" viewBox="0 0 ${cols * cw + 8} ${rows * ch + 8}" width="${Math.min(320, cols * cw * 1.1)}">${s}</svg>`;
 }
 
+// sharing: a pile of flies on top, and one empty leaf per spider below
+export function shareSVG(total, groups) {
+  const perRow = Math.min(total, 10), fRows = Math.ceil(total / 10);
+  const fw = 22, fh = 22, cw = 70, top = fRows * fh + 14;
+  const cols = Math.min(groups, 5), rows = Math.ceil(groups / 5);
+  const w = Math.max(perRow * fw, cols * cw) + 8;
+  let s = '';
+  const fx0 = (w - perRow * fw) / 2;
+  for (let i = 0; i < total; i++) {
+    s += `<text x="${fx0 + (i % 10) * fw + fw / 2}" y="${Math.floor(i / 10) * fh + 18}" font-size="16" text-anchor="middle">🪰</text>`;
+  }
+  s += `<path d="M${w / 2 - 6} ${top - 10}l6 7l6 -7" stroke="#7aa65a" stroke-width="2.5" fill="none"/>`;
+  const gx0 = (w - cols * cw) / 2;
+  for (let i = 0; i < groups; i++) {
+    const x = gx0 + (i % 5) * cw + 4, y = top + Math.floor(i / 5) * 64 + 4;
+    s += `<ellipse cx="${x + 31}" cy="${y + 28}" rx="30" ry="26" fill="#cfe6b0" stroke="#7aa65a"/><text x="${x + 31}" y="${y + 36}" font-size="20" text-anchor="middle">🕷️</text>`;
+  }
+  const h = top + rows * 64 + 8;
+  return `<svg class="qvis" viewBox="0 0 ${w} ${h}" width="${Math.min(320, w * 1.1)}">${s}</svg>`;
+}
+
 export function clockSVG(h, m, size = 170) {
   let s = '<circle cx="50" cy="50" r="47" fill="#fffdf6" stroke="#5a4632" stroke-width="3"/>';
   for (let i = 1; i <= 12; i++) {

@@ -1,7 +1,7 @@
 // Math topics and question generators. Each topic has 3 tiers:
 // tier 1 is about 2nd grade, tier 2 about 3rd grade, tier 3 reaches 4th grade and early algebra.
 import { rand, pick, shuffle, gcd } from './util.js';
-import { dotsArraySVG, groupsSVG, clockSVG, pieSVG, barSVG, rulerSVG, coinsRow, blocksSVG } from './visuals.js';
+import { dotsArraySVG, groupsSVG, shareSVG, clockSVG, pieSVG, barSVG, rulerSVG, coinsRow, blocksSVG } from './visuals.js';
 
 // ---------- helpers ----------
 
@@ -193,7 +193,7 @@ export const TOPICS = [
         const total = g * each;
         return numQ({
           prompt: `<b>${total}</b> flies are shared equally by <b>${g}</b> spiders. How many flies does each spider get?`,
-          say: `${total} flies shared by ${g} spiders. How many each?`, visual: groupsSVG(g, 0),
+          say: `${total} flies shared by ${g} spiders. How many each?`, visual: shareSVG(total, g),
           answer: each, hint: `Think: ${g} × ? = ${total}.`,
           steps: [`Share ${total} into ${g} equal groups.`, `${g} × ${each} = ${total}`, `So each spider gets <b>${each}</b>.`],
           mistakes: [{ v: total - g, label: 'Subtracted instead of divided' }],
