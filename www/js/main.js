@@ -672,6 +672,7 @@ function battleSelect() {
   app.innerHTML = `${topBar('Choose a battle', 'home')}
   <main class="screen hunt">
     <p class="hint-text">These are real enemies of the <b>${sp.name}</b> ${stylePill(sp.style)}. Pick one to battle! (${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready)</p>
+    ${s.hp < maxHP(s) ? `<p class="hp-warn">❤️ ${esc(displayName(s))} has <b>${s.hp}/${maxHP(s)}</b> health. Answer math questions to heal up before a tough battle!</p>` : ''}
     ${triangleHTML()}
     <div class="pred-list">
       ${sp.predators.map((pid) => {

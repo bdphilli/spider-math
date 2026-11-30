@@ -13,9 +13,9 @@ const R = () => 0.9 + Math.random() * 0.2;
 // otherwise it picks a move at random. The next move is never shown.
 export const HABIT_CHANCE = 0.6;
 export const FOE_KINDS = {
-  wasp: { pattern: ['attack', 'attack', 'big'], big: 'Paralyzing Sting', icon: '🐝', speed: 1.15, bigEffect: 'paralyze',
+  wasp: { pattern: ['attack', 'attack', 'big'], big: 'Paralyzing Sting', icon: '🐝', speed: 1.0, bigEffect: 'paralyze',
     habit: 'Often attacks twice, then saves up for a BIG sting that can paralyze you.' },
-  bird: { pattern: ['attack', 'big', 'guard'], big: 'Double Peck', icon: '🐦', speed: 1.2, bigEffect: 'double',
+  bird: { pattern: ['attack', 'big', 'guard'], big: 'Double Peck', icon: '🐦', speed: 1.05, bigEffect: 'double',
     habit: 'Often pecks, then pecks twice in a row, then flaps up to guard.' },
   lizard: { pattern: ['attack', 'guard', 'big'], big: 'Crunch', icon: '🦎', speed: 0.95, bigEffect: 'none',
     habit: 'Often bites, then rests and guards, then CRUNCHES hard.' },
@@ -24,13 +24,13 @@ export const FOE_KINDS = {
   centipede: { pattern: ['attack', 'big', 'guard'], big: 'Venom Pinch', icon: '🐛', speed: 0.9, bigEffect: 'poison',
     habit: 'Often attacks, then a venom pinch that poisons you, then curls up to guard.' },
 };
-const BIG_MULT = { paralyze: 1.8, double: 1.0, none: 1.8, poison: 1.4 };
+const BIG_MULT = { paralyze: 1.4, double: 0.8, none: 1.7, poison: 1.3 };
 
 // Damage multipliers from the type triangle.
 export const MATCH = {
   strong: { me: 1.25, foe: 0.85, label: 'Great match!', icon: '💪' },
   even: { me: 1, foe: 1, label: 'Fair match', icon: '⚖️' },
-  weak: { me: 0.8, foe: 1.25, label: 'Tough match', icon: '⚠️' },
+  weak: { me: 0.85, foe: 1.15, label: 'Tough match', icon: '⚠️' },
 };
 
 export function battleMatch(speciesId, predatorId) {
@@ -48,8 +48,8 @@ export function createBattle(spider, predatorId, rnd = Math.random) {
   const match = battleMatch(spider.speciesId, predatorId);
   const foe = {
     name: P.name, predatorId, type: P.type, style: match.theirs, bigName: kind.big,
-    maxHp: Math.round(myMax * m * 1.2), hp: 0,
-    base: hitBase(st) * m * 1.0, armor: Math.min(st.armor, 30 + spider.level * 2) * m * 0.9,
+    maxHp: Math.round(myMax * m * 1.0), hp: 0,
+    base: hitBase(st) * m * 0.85, armor: Math.min(st.armor, 30 + spider.level * 2) * m * 0.9,
     poison: 0, poisonDmg: 0, trapped: 0, blind: 0, guarding: false,
     step: Math.floor(rnd() * kind.pattern.length) - 1, level: spider.level,
     speed: Math.round(st.speed * kind.speed * (0.9 + rnd() * 0.2)),
