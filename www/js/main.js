@@ -2,7 +2,7 @@ import { TOPICS, TOPIC_BY_ID, makeQuestion, checkAnswer, topicStat, record, star
 import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt, power, maxHP, makeSpider, displayName, movesFor, giveXP, heal, answersToWake, DANGER_LABEL, STYLES, PRED_STYLE } from './spiders.js';
 import { spiderSVG, predatorSVG } from './art.js';
 import { PHOTOS, photoCredit } from './photos.js';
-import { createBattle, playerTurn, foeTurn, run as runAway, winReward, battleMatch, intentInfo, effects, MATCH, FOE_KINDS } from './battle.js';
+import { createBattle, playerTurn, foeTurn, run as runAway, winReward, battleMatch, foeInfo, estimate, effects, MATCH, FOE_KINDS } from './battle.js';
 import { load, save, reset } from './storage.js';
 import { sfx, speak, configure, stopSpeaking, canSpeak } from './audio.js';
 import { coinSVG, COINS, blocksSVG } from './visuals.js';
@@ -676,7 +676,7 @@ function battleSelect() {
     <div class="pred-list">
       ${sp.predators.map((pid) => {
         const P = PREDATORS[pid]; const mt = battleMatch(sp.id, pid); const M = MATCH[mt.kind];
-        return `<button class="pred-card" data-p="${pid}">${predatorSVG(P.look, { size: 110 })}<div><b>${P.name}</b> ${stylePill(mt.theirs)}<small>${P.fact}</small>
+        return `<button class="pred-card" data-p="${pid}">${predatorSVG(P.look, { size: 110 })}<div><b>${P.name}</b> ${stylePill(mt.theirs)}<small>${P.fact}</small><small class="habit">${FOE_KINDS[P.type].icon} <span class="hl">Habit:</span> ${FOE_KINDS[P.type].habit}</small>
           <span class="pill match-${mt.kind}">${M.icon} ${M.label}${mt.kind === 'weak' ? ' · bonus prize' : ''}</span></div></button>`;
       }).join('')}
     </div>
@@ -691,13 +691,13 @@ function triangleHTML() {
 
 function battleGuide(onDone) {
   const steps = [
-    `<h2>⚔️ How battles work</h2><p>You and the predator take turns. On your turn, pick a move. Then the predator moves.</p>
-     <p>👀 <b>Watch the bubble over the predator.</b> It shows what it will do next:</p>
-     <ul class="guide-list"><li>⚔️ a normal attack</li><li>💥 a BIG attack</li><li>🪨 it will guard (your bites do half)</li></ul>`,
+    `<h2>⚔️ How battles work</h2><p>You and the predator take turns. The <b>faster</b> animal goes first.</p>
+     <p>You can't see the predator's next move, but every predator has <b>habits</b>. It does a normal attack ⚔️, a BIG attack 💥, or guards 🪨 (your attacks do half). Read its habit and make a smart guess!</p>
+     <p>🔢 Each move shows about how much damage it does. The predator's tag shows how hard it hits.</p>`,
     `<h2>🛡️ Your moves</h2><ul class="guide-list">
      <li>🦷 <b>Bite</b>: a normal attack.</li>
-     <li>🛡️ <b>Shield</b>: blocks the next attack completely and heals a little. Use it when 💥 a BIG attack is coming!</li>
-     <li>🕸️ <b>Web Wrap</b> (Level 3): the enemy loses its next move. Great against 💥.</li>
+     <li>🛡️ <b>Shield</b>: the next attack does half damage, and a sting or venom is stopped. Heals a little. Not two turns in a row!</li>
+     <li>🕸️ <b>Web Wrap</b> (Level 3): the enemy loses its next move. Great when you think 💥 is coming.</li>
      <li>🧪 <b>Venom Bite</b> (Level 5): poison hurts for 3 turns, even through a guard.</li>
      <li>⭐ <b>Special move</b> (Level 8): every spider has its own.</li></ul>`,
     `<h2>🔺 Types</h2><p>Every spider and predator has a type, from how it really hunts:</p>${triangleHTML()}
@@ -734,8 +734,8 @@ function battle(predatorId) {
     <div class="arena">
       <button class="help-btn" id="b-help" aria-label="How battles work">❓</button>
       <div class="foe-side">
-        <div class="tag"><b>${P.name}</b> <span>Lv ${B.foe.level} ${STYLES[B.foe.style].icon}</span><div id="foe-hp"></div><div class="badges" id="foe-badges"></div><span class="match-line match-${B.match}">${M.icon} ${M.label}</span></div>
-        <div class="fighter foe" id="foe-art">${predatorSVG(P.look, { size: 170 })}<div class="intent" id="intent"></div></div>
+        <div class="tag"><b>${P.name}</b> <span>Lv ${B.foe.level} ${STYLES[B.foe.style].icon}</span><div id="foe-hp"></div><div class="foe-power" id="foe-power"></div><div class="badges" id="foe-badges"></div><span class="match-line match-${B.match}">${M.icon} ${M.label}</span></div>
+        <div class="fighter foe" id="foe-art">${predatorSVG(P.look, { size: 170 })}</div>
       </div>
       <div class="me-side">
         <div class="fighter me" id="me-art">${spiderSVG(sp.look, { size: 170, anim: 'idle' })}</div>
@@ -748,10 +748,23 @@ function battle(predatorId) {
   </main>`;
   $('#b-help').addEventListener('click', () => battleGuide());
   updateBattleUI();
-  showIntent(true);
-  setTurn('me');
   sfx('hiss');
-  if (!S.settings.battleGuideSeen) battleGuide();
+  const first = B.foeFirst ? `⚡ ${P.name} is faster (speed ${B.foe.speed} vs ${B.me.stats.speed}) and goes first!` : `⚡ ${B.me.name} is faster (speed ${B.me.stats.speed} vs ${B.foe.speed}) and goes first!`;
+  $('#msg').textContent = `A wild ${P.name} appears! ${first}`;
+  const start = async () => {
+    if (B.foeFirst) { busy = true; $$('.move').forEach((b) => { b.disabled = true; }); await pause(1800); await runFoeTurn(); busy = false; if (B.over) return battleEnd(); updateBattleUI(); }
+    else await pause(1200);
+    yourTurn();
+  };
+  if (!S.settings.battleGuideSeen) battleGuide(start); else start();
+}
+
+// Start of your turn: you know the predator's habit, never its next move.
+function yourTurn() {
+  setTurn('me');
+  const fi = foeInfo(B);
+  $('#msg').innerHTML = `<b>Your turn! What will ${esc(B.me.name)} do?</b>`;
+  $('#tip').innerHTML = `${fi.icon} <b>Habit:</b> ${esc(fi.habit)}`;
 }
 
 function setHp(sel, hp, max) {
@@ -774,24 +787,24 @@ function renderBadges() {
   $$('#me-badges .badge').forEach((b) => b.addEventListener('click', () => toast(fx.mine[b.dataset.i].info, 3200)));
 }
 
-// The bubble over the predator shows its next move, so every choice has a reason.
-function showIntent(withMessage) {
-  const it = intentInfo(B);
-  const el = $('#intent');
-  el.className = `intent show i-${it.id}`;
-  el.innerHTML = `<small>Next</small>${it.icon}`;
-  if (withMessage) {
-    $('#msg').innerHTML = `${esc(it.text)}<br><b>What will ${esc(B.me.name)} do?</b>`;
-    $('#tip').textContent = it.tip || '';
-  }
-}
-
 function updateBattleUI() {
   setHp('#foe-hp', B.foe.hp, B.foe.maxHp);
   setHp('#me-hp', B.me.hp, B.me.maxHp);
   renderBadges();
-  $('#moves').innerHTML = B.over ? '' : `${B.moves.map((m) => `<button class="move ${m.locked ? 'locked' : ''}" data-m="${m.id}" ${m.locked || m.left <= 0 ? 'disabled' : ''}>
-      <span>${m.icon}</span><b>${esc(m.name)}</b><em>${m.locked ? `🔒 Unlocks at Lv ${m.lvl}` : esc(m.desc)}</em><small>${!m.locked && Number.isFinite(m.left) ? `${m.left} left` : ''}</small></button>`).join('')}
+  const fi = foeInfo(B);
+  $('#foe-power').innerHTML = `Hits about <b>${fi.hit}</b> · 💥 ${esc(fi.bigName)} about <b>${fi.big}</b>`;
+  const numbers = (m) => {
+    if (m.locked) return '';
+    const e = estimate(B, m.id);
+    if (m.id === 'defend') return B.me.shieldRest ? '💤 Resting: ready next turn' : `Half damage next hit · ❤️ +${e.heal}`;
+    if (!e) return '';
+    if (m.id === 'venom') return `⚔️ ${e.dmg} + ☠️ ${e.poison} × ${e.turns} turns`;
+    if (m.id === 'web') return `⚔️ ${e.dmg} + it loses a turn`;
+    return `⚔️ about ${e.dmg}${B.match === 'strong' ? ' 💪' : B.match === 'weak' ? ' ⚠️' : ''}`;
+  };
+  const off = (m) => m.locked || m.left <= 0 || (m.id === 'defend' && B.me.shieldRest);
+  $('#moves').innerHTML = B.over ? '' : `${B.moves.map((m) => `<button class="move ${m.locked ? 'locked' : ''}" data-m="${m.id}" ${off(m) ? 'disabled' : ''}>
+      <span>${m.icon}</span><b>${esc(m.name)}</b><strong class="num">${numbers(m)}</strong><em>${m.locked ? `🔒 Unlocks at Lv ${m.lvl}` : esc(m.desc)}</em><small>${!m.locked && Number.isFinite(m.left) ? `${m.left} left` : ''}</small></button>`).join('')}
     <button class="move run" data-m="run"><span>🏃</span><b>Run</b><em>Escape safely. No prize.</em><small></small></button>`;
   $$('.move').forEach((b) => b.addEventListener('click', () => doMove(b.dataset.m)));
 }
@@ -864,8 +877,7 @@ let busy = false;
 async function runFoeTurn() {
   await pause(700);
   setTurn('foe');
-  const it = intentInfo(B);
-  $('#msg').textContent = it.id === 'stuck' ? `${B.foe.name} is stuck…` : `${B.foe.name}'s turn…`;
+  $('#msg').textContent = B.foe.trapped > 0 ? `${B.foe.name} is stuck…` : `${B.foe.name}'s turn…`;
   $('#tip').textContent = '';
   $('#foe-art').classList.add('thinking');
   await pause(900);
@@ -883,23 +895,20 @@ async function doMove(id) {
   setTurn('me');
   for (const ev of playerTurn(B, id)) await playEvent(ev);
   if (B.over) { busy = false; return battleEnd(); }
-  // 2. The predator does what its bubble said
-  showIntent(false);
+  // 2. The predator picks its move (hidden until now)
   await runFoeTurn();
   // 3. Paralyzed? That turn is skipped and the predator goes again.
   while (!B.over && B.me.stunned > 0) {
     setTurn('me');
     for (const ev of playerTurn(B, 'bite')) await playEvent(ev);
     if (B.over) break;
-    showIntent(false);
     await runFoeTurn();
   }
   busy = false;
   if (B.over) return battleEnd();
-  // 4. Back to you, with the predator's next plan showing
-  setTurn('me');
+  // 4. Back to you
   updateBattleUI();
-  showIntent(true);
+  yourTurn();
 }
 
 function battleEnd() {

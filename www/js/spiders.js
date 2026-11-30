@@ -116,7 +116,7 @@ export const SPIDERS = [
     size: 'Legs up to 14 cm across (about as wide as your hand)', home: 'Dry scrub and desert edges in northern Chile',
     eats: 'Crickets, beetles, moths and other insects', danger: 1,
     fact: 'It is one of the calmest tarantulas, and its brown hairs shine pinkish-rose in the light. Females can live over 20 years, and it can go months without eating!',
-    predators: ['tarantulaHawk', 'mockingbird', 'treeIguana'], signature: { name: 'Rose Curl', icon: '🌹', stat: 'armor', desc: 'Curls up to block the next hit and kicks itchy hairs for 2 turns.' },
+    predators: ['tarantulaHawk', 'mockingbird', 'treeIguana'], signature: { name: 'Rose Curl', icon: '🌹', stat: 'armor', desc: 'Curls up (shield) and kicks itchy hairs: the enemy misses a lot for 2 turns.' },
   },
   {
     id: 'greenbottle', look: 'greenbottle', name: 'Greenbottle Blue Tarantula', sci: 'Chromatopelma cyaneopubescens',
@@ -124,7 +124,7 @@ export const SPIDERS = [
     size: 'Legs up to 15 cm across', home: 'Dry scrubland of the Paraguaná Peninsula in Venezuela',
     eats: 'Crickets, roaches and other big insects', danger: 1,
     fact: 'It has blue legs, a green top and an orange back end. Unlike most tarantulas, it spins thick webs all over its home.',
-    predators: ['tarantulaHawk', 'amazonCentipede', 'caneToad'], signature: { name: 'Web Fortress', icon: '🏰', stat: 'silk', desc: 'Tangles the enemy for a turn and blocks its next hit.' },
+    predators: ['tarantulaHawk', 'amazonCentipede', 'caneToad'], signature: { name: 'Web Fortress', icon: '🏰', stat: 'silk', desc: 'Tangles the enemy for a turn and puts up a shield.' },
   },
   {
     id: 'huntsman', look: 'huntsman', name: 'Giant Huntsman Spider', sci: 'Heteropoda maxima',
@@ -232,7 +232,7 @@ export function movesFor(s) {
   const sp = SPIDER_BY_ID[s.speciesId];
   const list = [
     { id: 'bite', name: 'Bite', icon: '🦷', lvl: 1, uses: Infinity, desc: 'A normal attack.' },
-    { id: 'defend', name: 'Shield', icon: '🛡️', lvl: 1, uses: Infinity, desc: 'Blocks the next attack completely and heals a little.' },
+    { id: 'defend', name: 'Shield', icon: '🛡️', lvl: 1, uses: Infinity, desc: 'Next hit does half damage and its sting or venom is stopped. Not twice in a row.' },
     { id: 'web', name: 'Web Wrap', icon: '🕸️', lvl: 3, uses: 3, desc: 'Wraps the enemy: it loses its next move.' },
     { id: 'venom', name: 'Venom Bite', icon: '🧪', lvl: 5, uses: 2, desc: 'Poison hurts the enemy for 3 turns, even through its guard.' },
     { id: 'sig', name: sp.signature.name, icon: sp.signature.icon, lvl: 8, uses: 1, desc: sp.signature.desc },

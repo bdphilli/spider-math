@@ -400,3 +400,10 @@ table.io th { background: #efe8d6; }
 .screen.battle .move.run em { margin: 0; }
 .intent small { font-size: 0.7rem; font-weight: 800; color: var(--muted); text-transform: uppercase; }
 .tag .match-line { font-size: 0.72rem; font-weight: 800; border-radius: 999px; padding: 1px 8px; display: inline-block; margin-top: 4px; }
+.move .num { display: block; font-size: 0.74rem; font-weight: 800; color: #7a2a0a; margin-top: 2px; text-align: center; }
+.move:disabled .num { color: var(--muted); }
+.foe-power { font-size: 0.7rem; color: var(--muted); margin-top: 3px; }
+.foe-power b { color: #9a2a0a; }
+.pred-card .habit { display: block; margin-top: 4px; color: #6a4a1a; }
+.screen.battle .tipbox { font-weight: 600; color: #5a4a2a; }
+.pred-card .habit .hl { font-weight: 800; }

@@ -1,27 +1,36 @@
 // Turn-based battles against natural predators. Not math-driven: strategy plus a little luck.
 // Rules kept simple and visible:
-// - The predator shows what it will do next (attack, BIG attack, or guard) one turn ahead.
-// - Shield blocks the next attack completely. Web Wrap makes the enemy lose its next move.
-// - Venom poisons for 3 turns and gets through a guard. Guarding halves direct hits.
-// - Type triangle: Trap beats Speed, Speed beats Tank, Tank beats Trap.
+// - The predator's next move is hidden, but each kind has habits it follows most of the time.
+// - Every move shows about how much damage it does. Damage only varies about 10%.
+// - Shield halves the next attack (and stops its sting or venom). It can't be used twice in a row.
+// - Web Wrap makes the enemy lose its next move. Venom poisons for 3 turns, even through a guard.
+// - The faster animal goes first. Type triangle: Trap beats Speed, Speed beats Tank, Tank beats Trap.
 import { SPIDER_BY_ID, PREDATORS, STYLES, PRED_STYLE, matchup, statsAt, maxHP, movesFor, displayName } from './spiders.js';
 
 const R = () => 0.9 + Math.random() * 0.2;
 
-// How each kind of predator behaves. The pattern repeats, so kids can learn it.
+// How each kind of predator behaves. It follows its habit pattern most of the time (HABIT_CHANCE),
+// otherwise it picks a move at random. The next move is never shown.
+export const HABIT_CHANCE = 0.6;
 export const FOE_KINDS = {
-  wasp: { pattern: ['attack', 'attack', 'big'], big: 'Paralyzing Sting', bigIcon: '🐝', bigVerb: 'a BIG sting', bigEffect: 'paralyze' },
-  bird: { pattern: ['attack', 'big', 'guard'], big: 'Double Peck', bigIcon: '🐦', bigVerb: 'a double peck', bigEffect: 'double' },
-  lizard: { pattern: ['attack', 'guard', 'big'], big: 'Crunch', bigIcon: '🦎', bigVerb: 'a BIG crunch', bigEffect: 'none' },
-  frog: { pattern: ['big', 'attack', 'attack'], big: 'Tongue Grab', bigIcon: '🐸', bigVerb: 'a tongue grab', bigEffect: 'none' },
-  centipede: { pattern: ['attack', 'big', 'guard'], big: 'Venom Pinch', bigIcon: '🐛', bigVerb: 'a venom pinch', bigEffect: 'poison' },
+  wasp: { pattern: ['attack', 'attack', 'big'], big: 'Paralyzing Sting', icon: '🐝', speed: 1.15, bigEffect: 'paralyze',
+    habit: 'Often attacks twice, then saves up for a BIG sting that can paralyze you.' },
+  bird: { pattern: ['attack', 'big', 'guard'], big: 'Double Peck', icon: '🐦', speed: 1.2, bigEffect: 'double',
+    habit: 'Often pecks, then pecks twice in a row, then flaps up to guard.' },
+  lizard: { pattern: ['attack', 'guard', 'big'], big: 'Crunch', icon: '🦎', speed: 0.95, bigEffect: 'none',
+    habit: 'Often bites, then rests and guards, then CRUNCHES hard.' },
+  frog: { pattern: ['big', 'attack', 'attack'], big: 'Tongue Grab', icon: '🐸', speed: 0.8, bigEffect: 'none',
+    habit: 'Often starts with a BIG tongue grab, then two normal attacks.' },
+  centipede: { pattern: ['attack', 'big', 'guard'], big: 'Venom Pinch', icon: '🐛', speed: 0.9, bigEffect: 'poison',
+    habit: 'Often attacks, then a venom pinch that poisons you, then curls up to guard.' },
 };
+const BIG_MULT = { paralyze: 1.8, double: 1.0, none: 1.8, poison: 1.4 };
 
 // Damage multipliers from the type triangle.
 export const MATCH = {
   strong: { me: 1.25, foe: 0.85, label: 'Great match!', icon: '💪' },
   even: { me: 1, foe: 1, label: 'Fair match', icon: '⚖️' },
-  weak: { me: 0.75, foe: 1.4, label: 'Tough match', icon: '⚠️' },
+  weak: { me: 0.8, foe: 1.25, label: 'Tough match', icon: '⚠️' },
 };
 
 export function battleMatch(speciesId, predatorId) {
@@ -42,25 +51,41 @@ export function createBattle(spider, predatorId, rnd = Math.random) {
     maxHp: Math.round(myMax * m * 1.2), hp: 0,
     base: hitBase(st) * m * 1.0, armor: Math.min(st.armor, 30 + spider.level * 2) * m * 0.9,
     poison: 0, poisonDmg: 0, trapped: 0, blind: 0, guarding: false,
-    step: Math.floor(rnd() * kind.pattern.length), intent: 'attack', level: spider.level,
+    step: Math.floor(rnd() * kind.pattern.length) - 1, level: spider.level,
+    speed: Math.round(st.speed * kind.speed * (0.9 + rnd() * 0.2)),
   };
   foe.hp = foe.maxHp;
-  foe.intent = kind.pattern[foe.step];
   const moves = movesFor(spider).map((mv) => ({ ...mv, left: mv.uses, locked: spider.level < mv.lvl }));
   return {
     spiderId: spider.id,
-    me: { name: displayName(spider), speciesId: spider.speciesId, style: match.mine, stats: st, maxHp: myMax, hp: spider.hp, shield: false, hidden: false, stance: false, stunned: 0, poison: 0, poisonDmg: 0 },
-    foe, moves, match: match.kind, round: 0, phase: 'me', over: false, result: null,
+    me: { name: displayName(spider), speciesId: spider.speciesId, style: match.mine, stats: st, maxHp: myMax, hp: spider.hp, shield: false, shieldRest: false, hidden: false, stance: false, stunned: 0, poison: 0, poisonDmg: 0 },
+    foe, moves, match: match.kind, round: 0, phase: foe.speed > st.speed ? 'foe' : 'me', foeFirst: foe.speed > st.speed, over: false, result: null,
   };
 }
 
-// What the predator plans to do next, in words a kid can read.
-export function intentInfo(b) {
+// What a kid can know about the predator: its habit and about how hard it hits.
+export function foeInfo(b) {
   const f = b.foe, kind = FOE_KINDS[f.type];
-  if (f.trapped > 0) return { id: 'stuck', icon: '🕸️', text: `${f.name} is stuck in your web and can't move next turn.` };
-  if (f.intent === 'big') return { id: 'big', icon: '💥', text: `${f.name} is getting ready for ${kind.bigVerb}!`, tip: 'Tip: 🛡️ Shield blocks it. 🕸️ Web Wrap stops it.' };
-  if (f.intent === 'guard') return { id: 'guard', icon: '🪨', text: `${f.name} is going to hunker down and guard.`, tip: 'Tip: guarding halves your bites. 🧪 Venom gets through, or 🛡️ Shield to heal.' };
-  return { id: 'attack', icon: '⚔️', text: `${f.name} is going to attack.`, tip: '' };
+  const one = (mult) => Math.max(1, Math.round(f.base * mult * MATCH[b.match].foe * (80 / (80 + b.me.stats.armor))));
+  const big = kind.bigEffect === 'double' ? one(1) * 2 : one(BIG_MULT[kind.bigEffect]);
+  return { icon: kind.icon, habit: kind.habit, bigName: kind.big, hit: one(1), big };
+}
+
+// About how much a move will do right now (no luck, no critical hits).
+export function estimate(b, moveId) {
+  const me = b.me, f = b.foe, s = me.stats;
+  const hit = (mult, extra = 0) => {
+    let d = Math.max(1, Math.round((hitBase(s) + extra) * mult * (80 / (80 + f.armor)) * MATCH[b.match].me));
+    if (f.guarding) d = Math.max(1, Math.round(d * 0.5));
+    return d;
+  };
+  switch (moveId) {
+    case 'bite': return { dmg: hit(1) };
+    case 'web': return { dmg: hit(0.4), note: 'loses its next move' };
+    case 'venom': return { dmg: hit(0.5), poison: Math.round(s.venom * 0.18 + 3), turns: 3 };
+    case 'defend': return { heal: Math.min(me.maxHp - me.hp, Math.round(me.maxHp * 0.05)) };
+    default: return null;
+  }
 }
 
 // Effects that are active right now, for the badges under each health bar.
@@ -70,10 +95,11 @@ export function effects(b) {
   if (f.poison > 0) foe.push({ icon: '☠️', label: 'Poison', n: f.poison, info: `Poison: loses ${f.poisonDmg} health at the end of each turn.` });
   if (f.trapped > 0) foe.push({ icon: '🕸️', label: 'Stuck', n: f.trapped, info: 'Stuck in a web: it loses its next move.' });
   if (f.blind > 0) foe.push({ icon: '😵', label: 'Itchy', n: f.blind, info: 'Itchy hairs in its eyes: its attacks miss half the time.' });
-  if (f.guarding) foe.push({ icon: '🪨', label: 'Guard', n: 0, info: 'Guarding: your bites do half damage this turn. Poison still works.' });
+  if (f.guarding) foe.push({ icon: '🪨', label: 'Guard', n: 0, info: 'Guarding: your attacks do half damage this turn. Poison still works.' });
   if (me.poison > 0) mine.push({ icon: '☠️', label: 'Poison', n: me.poison, info: `Poison: you lose ${me.poisonDmg} health at the end of each turn.` });
   if (me.stunned > 0) mine.push({ icon: '⚡', label: 'Paralyzed', n: me.stunned, info: 'Paralyzed: you lose your next turn.' });
-  if (me.shield) mine.push({ icon: '🛡️', label: 'Shield', n: 0, info: 'Shield up: the next attack is blocked completely.' });
+  if (me.shield) mine.push({ icon: '🛡️', label: 'Shield', n: 0, info: 'Shield up: the next attack does half damage, and its sting or venom is blocked.' });
+  if (me.shieldRest) mine.push({ icon: '💤', label: 'Shield resting', n: 0, info: 'You just used Shield, so you can\'t use it again this turn.' });
   if (me.hidden) mine.push({ icon: '🙈', label: 'Hidden', n: 0, info: 'Hidden: the enemy can\'t find you on its next move.' });
   if (me.stance) mine.push({ icon: '🦵', label: 'Ready', n: 0, info: 'Ready to strike back: blocks the next attack and hits back.' });
   return { foe, mine };
@@ -116,7 +142,7 @@ function playerAct(b, mv) {
       me.shield = true;
       const h = Math.min(me.maxHp - me.hp, Math.round(me.maxHp * 0.05));
       me.hp += h;
-      ev.push(snap(b, { who: 'me', text: `🛡️ Shield up! The next attack will be blocked${h > 0 ? `, and ${me.name} heals ${h}` : ''}.`, anim: 'guard', heal: h }));
+      ev.push(snap(b, { who: 'me', text: `🛡️ Shield up! The next attack will do half damage${h > 0 ? `, and ${me.name} heals ${h}` : ''}.`, anim: 'guard', heal: h }));
       break;
     }
     case 'web':
@@ -162,18 +188,20 @@ function signature(b, sp, ev) {
   }
 }
 
-function nextIntent(b) {
+// Habit most of the time, otherwise random. Never shown ahead of time.
+function chooseFoeMove(b) {
   const f = b.foe, pattern = FOE_KINDS[f.type].pattern;
   f.step = (f.step + 1) % pattern.length;
-  f.intent = pattern[f.step];
+  if (Math.random() < HABIT_CHANCE) return pattern[f.step];
+  const r = Math.random();
+  return r < 0.5 ? 'attack' : r < 0.75 ? 'big' : 'guard';
 }
 
 function foeAct(b) {
   const me = b.me, f = b.foe, ev = [];
   const kind = FOE_KINDS[f.type];
   f.guarding = false;
-  const intent = f.intent;
-  nextIntent(b);
+  const intent = chooseFoeMove(b);
   if (f.trapped > 0) {
     f.trapped -= 1;
     ev.push(snap(b, { who: 'foe', text: `${f.name} is stuck in the web and loses its move!`, anim: 'stun' }));
@@ -187,7 +215,6 @@ function foeAct(b) {
   const big = intent === 'big';
   const label = big ? `${f.name} uses ${kind.big}!` : `${f.name} attacks!`;
   if (me.hidden) { me.hidden = false; ev.push(snap(b, { who: 'foe', text: `${label} But it can't find ${me.name}!`, anim: 'miss' })); return ev; }
-  if (me.shield) { me.shield = false; ev.push(snap(b, { who: 'foe', text: `${label} 🛡️ Blocked by the shield!`, anim: 'blocked' })); return ev; }
   if (me.stance) {
     me.stance = false;
     const back = hitDamage(hitBase(me.stats), f.armor, 0.9);
@@ -200,13 +227,16 @@ function foeAct(b) {
     if (Math.random() < 0.5) { ev.push(snap(b, { who: 'foe', text: `${label} It's too itchy to see and misses!`, anim: 'miss' })); return ev; }
   }
   const hits = big && kind.bigEffect === 'double' ? 2 : 1;
-  const mult = (big ? (hits === 2 ? 1.0 : kind.bigEffect === 'poison' ? 1.4 : 1.8) : 1) * MATCH[b.match].foe;
+  const shielded = me.shield;
+  me.shield = false;
+  const mult = (big ? BIG_MULT[kind.bigEffect] : 1) * MATCH[b.match].foe * (shielded ? 0.5 : 1);
   for (let i = 0; i < hits; i++) {
     const d = hitDamage(f.base, me.stats.armor, mult);
     me.hp = Math.max(0, me.hp - d);
-    ev.push(snap(b, { who: 'foe', text: i ? 'Another peck!' : label, dmg: d, target: 'me', anim: 'hit' }));
+    ev.push(snap(b, { who: 'foe', text: `${i ? 'Another peck!' : label}${shielded && !i ? ' 🛡️ The shield takes half!' : ''}`, dmg: d, target: 'me', anim: 'hit' }));
     if (me.hp <= 0) return ev;
   }
+  if (shielded && big && kind.bigEffect !== 'none' && kind.bigEffect !== 'double') { ev.push(snap(b, { who: 'foe', text: `🛡️ The shield stopped the ${kind.bigEffect === 'paralyze' ? 'sting' : 'venom'}!`, anim: 'blocked' })); return ev; }
   if (big && kind.bigEffect === 'paralyze') { me.stunned = 1; ev.push(snap(b, { who: 'foe', text: `${me.name} is paralyzed and will lose its next turn!`, anim: 'stun' })); }
   if (big && kind.bigEffect === 'poison') { me.poison = 3; me.poisonDmg = Math.max(2, Math.round(f.base * 0.18)); ev.push(snap(b, { who: 'foe', text: `${me.name} is poisoned for 3 turns!`, anim: 'poison', target: 'me' })); }
   return ev;
@@ -234,12 +264,14 @@ export function playerTurn(b, moveId) {
   b.round += 1;
   if (b.me.stunned > 0) {
     b.me.stunned -= 1;
+    b.me.shieldRest = false;
     b.phase = 'foe';
     return [snap(b, { who: 'me', text: `⚡ ${b.me.name} is paralyzed and loses this turn!`, anim: 'stun' })];
   }
   const mv = b.moves.find((m) => m.id === moveId);
-  if (!mv || mv.locked || mv.left <= 0) { b.round -= 1; return []; }
+  if (!mv || mv.locked || mv.left <= 0 || (mv.id === 'defend' && b.me.shieldRest)) { b.round -= 1; return []; }
   if (Number.isFinite(mv.left)) mv.left -= 1;
+  b.me.shieldRest = mv.id === 'defend';
   const ev = [snap(b, { who: 'me', text: `${b.me.name} uses ${mv.name}!`, anim: 'announce', move: mv.id })];
   ev.push(...playerAct(b, mv));
   if (!checkOver(b, ev)) b.phase = 'foe';

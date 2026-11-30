@@ -1,18 +1,17 @@
 // Simulates many battles to check balance: run with `node tests/battle.test.mjs`.
-// "bite" = only ever bites. "smart" = reads the enemy's warning: Web or Shield before a big attack,
-// Venom (or Shield to heal) while it guards, signature move when ready, otherwise Bite.
+// "bite" = only ever bites. "smart" = knows the predator's habits (but not its real next move):
+// Web or Shield when its habit says a big attack is next, Venom when it guards, signature when ready, else Bite.
 import { SPIDERS, PREDATORS, PRED_STYLE, matchup, makeSpider, maxHP } from '../www/js/spiders.js';
-import { createBattle, playRound } from '../www/js/battle.js';
+import { createBattle, playerTurn, foeTurn, FOE_KINDS } from '../www/js/battle.js';
 
 function pick(b) {
   const avail = new Set(b.moves.filter((m) => !m.locked && m.left > 0).map((m) => m.id));
   const f = b.foe;
   if (b.me.stunned) return 'bite';
-  if (f.intent === 'big' && !f.trapped) return avail.has('web') ? 'web' : 'defend';
-  if (f.intent === 'guard' && !f.trapped) {
-    if (avail.has('venom') && !f.poison) return 'venom';
-    if (b.me.hp < b.me.maxHp * 0.85) return 'defend';
-  }
+  const pattern = FOE_KINDS[f.type].pattern;
+  const next = pattern[(f.step + 1) % pattern.length];
+  if (next === 'big' && !f.trapped) { if (avail.has('web')) return 'web'; if (!b.me.shieldRest) return 'defend'; }
+  if (f.guarding && avail.has('venom') && !f.poison) return 'venom';
   if (avail.has('sig')) return 'sig';
   if (avail.has('venom') && !f.poison) return 'venom';
   return 'bite';
@@ -27,7 +26,7 @@ function sim(speciesId, level, smart, kind) {
     const s = makeSpider(speciesId); s.level = level; s.hp = maxHP(s);
     const b = createBattle(s, preds[i % preds.length]);
     let guard = 0;
-    while (!b.over && guard++ < 80) playRound(b, smart ? pick(b) : 'bite');
+    while (!b.over && guard++ < 160) { if (b.phase === 'foe') foeTurn(b); else playerTurn(b, smart ? pick(b) : 'bite'); }
     if (b.result === 'win') wins++;
     rounds += b.round;
   }
