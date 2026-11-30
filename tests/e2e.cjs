@@ -117,7 +117,7 @@ const shots = process.argv[3] || null;
   for (let r = 0; r < 60; r++) {
     if (await page.$('.modal-bg')) break;
     const mv = await page.$('.move[data-m="bite"]:not([disabled])');
-    if (mv) await mv.click();
+    if (mv) { await mv.click(); const again = await page.$('.move[data-m="bite"].sel:not([disabled])'); if (again) await again.click(); }
     await page.waitForTimeout(30);
   }
   await page.waitForSelector('.modal-bg');

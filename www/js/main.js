@@ -730,23 +730,24 @@ function battle(predatorId) {
   B = createBattle(s, predatorId);
   const sp = SPIDER_BY_ID[s.speciesId], P = PREDATORS[predatorId];
   const M = MATCH[B.match];
+  const panel = (who, name, style, lvl) => `<div class="panel ${who}-panel">
+      <div class="pname"><b>${name}</b><span>${STYLES[style].icon} Lv ${lvl}</span></div>
+      <div id="${who}-hp"></div><div class="badges" id="${who}-badges"></div></div>`;
   app.innerHTML = `<main class="screen battle">
+    <div class="bhead"><span class="round" id="round">Round 1</span><span class="match-chip match-${B.match}">${M.icon} ${M.label}</span><button class="help-btn" id="b-help" aria-label="How battles work">❓</button></div>
     <div class="arena">
-      <button class="help-btn" id="b-help" aria-label="How battles work">❓</button>
-      <div class="foe-side">
-        <div class="tag"><b>${P.name}</b> <span>Lv ${B.foe.level} ${STYLES[B.foe.style].icon}</span><div id="foe-hp"></div><div class="foe-power" id="foe-power"></div><div class="badges" id="foe-badges"></div><span class="match-line match-${B.match}">${M.icon} ${M.label}</span></div>
-        <div class="fighter foe" id="foe-art">${predatorSVG(P.look, { size: 170 })}</div>
-      </div>
-      <div class="me-side">
-        <div class="fighter me" id="me-art">${spiderSVG(sp.look, { size: 170, anim: 'idle' })}</div>
-        <div class="tag"><b>${esc(displayName(s))}</b> <span>Lv ${s.level} ${STYLES[sp.style].icon}</span><div id="me-hp"></div><div class="badges" id="me-badges"></div></div>
-      </div>
+      ${panel('foe', P.name, B.foe.style, B.foe.level)}
+      <div class="fighter foe" id="foe-art">${predatorSVG(P.look, { size: 150 })}</div>
+      <div class="fighter me" id="me-art">${spiderSVG(sp.look, { size: 150, anim: 'idle' })}</div>
+      ${panel('me', esc(displayName(s)), sp.style, s.level)}
     </div>
     <div class="msgbox" id="msg">A wild ${P.name} appears!</div>
-    <div class="tipbox" id="tip"></div>
+    <div class="scout" id="scout"></div>
     <div class="moves" id="moves"></div>
+    <div class="bfoot"><span id="next-unlock"></span><button class="link-btn" id="run-btn">🏃 Run away</button></div>
   </main>`;
   $('#b-help').addEventListener('click', () => battleGuide());
+  $('#run-btn').addEventListener('click', () => pickMove('run'));
   updateBattleUI();
   sfx('hiss');
   const first = B.foeFirst ? `⚡ ${P.name} is faster (speed ${B.foe.speed} vs ${B.me.stats.speed}) and goes first!` : `⚡ ${B.me.name} is faster (speed ${B.me.stats.speed} vs ${B.foe.speed}) and goes first!`;
@@ -762,9 +763,8 @@ function battle(predatorId) {
 // Start of your turn: you know the predator's habit, never its next move.
 function yourTurn() {
   setTurn('me');
-  const fi = foeInfo(B);
-  $('#msg').innerHTML = `<b>Your turn! What will ${esc(B.me.name)} do?</b>`;
-  $('#tip').innerHTML = `${fi.icon} <b>Habit:</b> ${esc(fi.habit)}`;
+  $('#round').textContent = `Round ${B.round + 1}`;
+  $('#msg').innerHTML = `<b>Your turn!</b> Tap a move to see what it does.`;
 }
 
 function setHp(sel, hp, max) {
@@ -787,26 +787,42 @@ function renderBadges() {
   $$('#me-badges .badge').forEach((b) => b.addEventListener('click', () => toast(fx.mine[b.dataset.i].info, 3200)));
 }
 
+let selected = null;
+function moveNumbers(m) {
+  const e = estimate(B, m.id);
+  if (m.id === 'defend') return B.me.shieldRest ? '💤 ready next turn' : `½ hit · ❤️ +${e.heal}`;
+  if (m.id === 'venom') return `⚔️ ${e.dmg} · ☠️ ${e.poison}×${e.turns}`;
+  if (m.id === 'web') return `⚔️ ${e.dmg} · 🕸️ skip`;
+  if (m.id === 'bite') return `⚔️ ${e.dmg}`;
+  return '⭐ special';
+}
+
 function updateBattleUI() {
   setHp('#foe-hp', B.foe.hp, B.foe.maxHp);
   setHp('#me-hp', B.me.hp, B.me.maxHp);
   renderBadges();
   const fi = foeInfo(B);
-  $('#foe-power').innerHTML = `Hits about <b>${fi.hit}</b> · 💥 ${esc(fi.bigName)} about <b>${fi.big}</b>`;
-  const numbers = (m) => {
-    if (m.locked) return '';
-    const e = estimate(B, m.id);
-    if (m.id === 'defend') return B.me.shieldRest ? '💤 Resting: ready next turn' : `Half damage next hit · ❤️ +${e.heal}`;
-    if (!e) return '';
-    if (m.id === 'venom') return `⚔️ ${e.dmg} + ☠️ ${e.poison} × ${e.turns} turns`;
-    if (m.id === 'web') return `⚔️ ${e.dmg} + it loses a turn`;
-    return `⚔️ about ${e.dmg}${B.match === 'strong' ? ' 💪' : B.match === 'weak' ? ' ⚠️' : ''}`;
-  };
-  const off = (m) => m.locked || m.left <= 0 || (m.id === 'defend' && B.me.shieldRest);
-  $('#moves').innerHTML = B.over ? '' : `${B.moves.map((m) => `<button class="move ${m.locked ? 'locked' : ''}" data-m="${m.id}" ${off(m) ? 'disabled' : ''}>
-      <span>${m.icon}</span><b>${esc(m.name)}</b><strong class="num">${numbers(m)}</strong><em>${m.locked ? `🔒 Unlocks at Lv ${m.lvl}` : esc(m.desc)}</em><small>${!m.locked && Number.isFinite(m.left) ? `${m.left} left` : ''}</small></button>`).join('')}
-    <button class="move run" data-m="run"><span>🏃</span><b>Run</b><em>Escape safely. No prize.</em><small></small></button>`;
-  $$('.move').forEach((b) => b.addEventListener('click', () => doMove(b.dataset.m)));
+  $('#scout').innerHTML = `<span class="sc-icon">${fi.icon}</span><span><b>Habit:</b> ${esc(fi.habit)}<br><b>Hits</b> about ${fi.hit} · <b>💥 ${esc(fi.bigName)}</b> about ${fi.big}</span>`;
+  selected = null;
+  const open = B.moves.filter((m) => !m.locked);
+  const next = B.moves.find((m) => m.locked);
+  $('#next-unlock').textContent = next ? `🔒 ${next.name} unlocks at Lv ${next.lvl}` : '';
+  const off = (m) => m.left <= 0 || (m.id === 'defend' && B.me.shieldRest);
+  $('#moves').innerHTML = B.over ? '' : open.map((m) => `<button class="move mv-${m.id}" data-m="${m.id}" ${off(m) ? 'disabled' : ''}>
+      <span class="mi">${m.icon}</span><b>${esc(m.name)}</b><strong class="num">${moveNumbers(m)}</strong>${Number.isFinite(m.left) ? `<i class="uses">${m.left}</i>` : ''}</button>`).join('');
+  $$('.move').forEach((b) => b.addEventListener('click', () => pickMove(b.dataset.m)));
+  $('#run-btn').disabled = B.over;
+}
+
+// First tap explains the move, second tap uses it.
+function pickMove(id) {
+  if (busy || B.over || B.phase !== 'me') return;
+  if (selected === id) return doMove(id);
+  selected = id;
+  $$('.move').forEach((b) => b.classList.toggle('sel', b.dataset.m === id));
+  if (id === 'run') { $('#msg').innerHTML = '🏃 <b>Run away?</b> You escape safely but get no prize. <span class="again">Tap again to run.</span>'; return; }
+  const m = B.moves.find((x) => x.id === id);
+  $('#msg').innerHTML = `${m.icon} <b>${esc(m.name)}:</b> ${esc(m.desc)} <span class="again">Tap again to use it!</span>`;
 }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, window.__fast ? 0 : ms));
@@ -878,7 +894,6 @@ async function runFoeTurn() {
   await pause(700);
   setTurn('foe');
   $('#msg').textContent = B.foe.trapped > 0 ? `${B.foe.name} is stuck…` : `${B.foe.name}'s turn…`;
-  $('#tip').textContent = '';
   $('#foe-art').classList.add('thinking');
   await pause(900);
   $('#foe-art').classList.remove('thinking');
@@ -889,7 +904,7 @@ async function doMove(id) {
   if (busy || B.over || B.phase !== 'me') return;
   busy = true;
   $$('.move').forEach((b) => { b.disabled = true; });
-  $('#tip').textContent = '';
+  $('#run-btn').disabled = true;
   if (id === 'run') { for (const ev of runAway(B)) await playEvent(ev); busy = false; return battleEnd(); }
   // 1. Your move plays out completely
   setTurn('me');
