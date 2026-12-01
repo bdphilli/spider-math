@@ -9,6 +9,7 @@ import { load, save, reset } from './storage.js';
 import { sfx, speak, configure, stopSpeaking, canSpeak } from './audio.js';
 import { coinSVG, COINS, blocksSVG } from './visuals.js';
 import { esc, pick, shuffle, clamp } from './util.js';
+import { startIcons } from './icons.js';
 
 const app = document.getElementById('app');
 let S = load();
@@ -111,15 +112,18 @@ function modal(html, { onClose, cls = '' } = {}) {
 }
 
 function confetti() {
+  // A soft shower of golden light motes and silk glints: celebratory without party-paper confetti.
   const box = document.createElement('div');
   box.className = 'confetti';
-  const colors = ['#8bc34a', '#ffca28', '#ff7043', '#4fc3f7', '#e0e0e0'];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 28; i++) {
     const s = document.createElement('i');
-    s.style.left = Math.random() * 100 + '%';
-    s.style.background = colors[i % colors.length];
-    s.style.animationDelay = Math.random() * 0.5 + 's';
-    s.style.transform = `rotate(${Math.random() * 360}deg)`;
+    s.style.left = 5 + Math.random() * 90 + '%';
+    s.style.top = 30 + Math.random() * 60 + '%';
+    s.style.animationDelay = Math.random() * 0.7 + 's';
+    s.style.setProperty('--d', (Math.random() * 60 + 40).toFixed(0) + 'px');
+    const z = 4 + Math.random() * 6;
+    s.style.width = s.style.height = z.toFixed(1) + 'px';
+    if (i % 3 === 0) s.className = 'glint';
     box.appendChild(s);
   }
   document.body.appendChild(box);
@@ -249,12 +253,12 @@ function home() {
     </section>
     ${mapOn() ? kingdomCard() : ''}
     <section class="actions">
-      <button class="big-action green" data-go="topics"><span>🪰</span>Hunt for Flies<small>Answer math, earn 🕸️ silk and XP</small></button>
+      <button class="big-action green photo" style="background-image:url(img/regions/backyard.webp)" data-go="topics"><span>🪰</span>Hunt for Flies<small>Answer math, earn 🕸️ silk and XP</small></button>
       ${mapOn()
-        ? `<button class="big-action red ${canBattle ? '' : 'dim'}" id="battle-btn"><span>🏋️</span>Train<small>1 spider vs 1 predator · free · earns XP</small></button>`
-        : `<button class="big-action red ${canBattle ? '' : 'dim'}" id="battle-btn"><span>⚔️</span>Battle<small>${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready · ${S.ticketProgress}/${TICKET_EVERY} to next</small></button>`}
-      <button class="big-action brown" data-go="den"><span>🕸️</span>Spider Den<small>${S.spiders.length} of ${SPIDERS.length} spiders</small></button>
-      <button class="big-action blue" data-go="bonus"><span>⏱️</span>Bonus Round<small>60 seconds. Best: ${S.bonusBest}</small></button>
+        ? `<button class="big-action red photo ${canBattle ? '' : 'dim'}" style="background-image:url(img/photos/spiderWasp.webp)" id="battle-btn"><span>🏋️</span>Train<small>1 spider vs 1 predator · free · earns XP</small></button>`
+        : `<button class="big-action red photo ${canBattle ? '' : 'dim'}" style="background-image:url(img/photos/spiderWasp.webp)" id="battle-btn"><span>⚔️</span>Battle<small>${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready · ${S.ticketProgress}/${TICKET_EVERY} to next</small></button>`}
+      <button class="big-action brown photo" style="background-image:url(img/photos/goliath.webp)" data-go="den"><span>🕸️</span>Spider Den<small>${S.spiders.length} of ${SPIDERS.length} spiders</small></button>
+      <button class="big-action blue photo" style="background-image:url(img/regions/forest.webp)" data-go="bonus"><span>⏱️</span>Bonus Round<small>60 seconds. Best: ${S.bonusBest}</small></button>
     </section>
     <button class="parent-link" id="parent">👪 Grown-ups (press and hold)</button>
   </main>`;
@@ -1365,7 +1369,7 @@ function stopEnd() {
         <p>+${rw.silk} 🕸️ silk · +${rw.xp} XP for each spider</p>${foundList(finds)}
         <p class="sub">Round ${k.round} starts now: the same trail with tougher predators and bigger prizes.</p>`;
     } else if (stop.boss) {
-      html = `<h2>${r.name} cleared! 🏅</h2><div class="big-badge" style="--c:${r.color}">${r.icon}</div>
+      html = `<h2>${r.name} cleared! 🏅</h2><div class="big-badge" style="--c:${r.color}${REGION_ART[r.id] ? `;background-image:url(${REGION_ART[r.id]})` : ''}">${REGION_ART[r.id] ? '' : r.icon}</div>
         <p>+${rw.silk} 🕸️ silk · +${rw.xp} XP for each spider</p>${finds.length ? `<p>New spiders discovered:</p>${foundList(finds)}` : ''}
         <p class="sub">${wasRound > 1 ? `Round ${wasRound}. ` : ''}The ${REGIONS[stop.ri + 1].name} is open!</p>`;
     } else {
@@ -1551,4 +1555,5 @@ function parent() {
 
 // ---------- start ----------
 
+startIcons();
 go(S.spiders.length ? 'home' : 'welcome');
