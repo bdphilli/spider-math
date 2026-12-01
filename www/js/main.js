@@ -3,7 +3,7 @@ import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt
 import { spiderSVG, predatorSVG } from './art.js';
 import { PHOTOS, CREDITED, photoCredit } from './photos.js';
 import { createBattle, createTeamBattle, swapIn, benchOf, teamHp, playerTurn, foeTurn, run as runAway, winReward, battleMatch, foeInfo, estimate, effects, MATCH, FOE_KINDS } from './battle.js';
-import { REGIONS, REGION_ART, REGION_OF, TEAM_MAX, TOTAL_STOPS, STOPS_PER_REGION, defaultKingdom, stopAt, foesFor, stopPower, recLevel, stopReward, huntProgress } from './kingdom.js';
+import { LAYOUT, migrateDone, REGIONS, REGION_ART, REGION_OF, TEAM_MAX, TOTAL_STOPS, STOPS_PER_REGION, defaultKingdom, stopAt, foesFor, stopPower, recLevel, stopReward, huntProgress } from './kingdom.js';
 import { regionScene, STOP_POS } from './mapart.js';
 import { load, save, reset } from './storage.js';
 import { sfx, speak, configure, stopSpeaking, canSpeak } from './audio.js';
@@ -37,6 +37,7 @@ function K() {
     S.kingdom.mark = S.totalCorrect;
     if (S.league && S.league.team) S.kingdom.team = [...S.league.team]; // keep a team picked in the League test build
   }
+  if (S.kingdom.layout !== LAYOUT) { S.kingdom.done = migrateDone(S.kingdom.done || 0); S.kingdom.layout = LAYOUT; } // 5 → 8 stops per region
   for (const [k, v] of Object.entries(defaultKingdom())) if (!(k in S.kingdom)) S.kingdom[k] = Array.isArray(v) ? [...v] : v;
   return S.kingdom;
 }
@@ -1215,8 +1216,8 @@ function kingdomMap() {
       const state = !open ? 'locked' : n < cur ? 'done' : n === cur ? 'current' : 'next';
       const label = st.kind === 'hunt' ? (state === 'current' ? `${Math.min(st.flies, huntProgress(k, S.totalCorrect))}/${st.flies} 🪰` : `${st.flies} flies`) : st.boss ? (r.final ? 'Final boss' : 'Boss') : st.kind === 'treasure' ? 'Treasure' : 'Battle';
       const lead = team[0];
-      return `<button class="stop ${st.boss ? 'boss' : ''} ${state}" style="left:${x}%;top:${(y / 150) * 100}%" data-stop="${n}" aria-label="${esc(st.title)}">${st.icon}<span class="lbl">${esc(label)}</span></button>
-        ${state === 'current' && lead ? `<div class="map-me" style="left:${x}%;top:${(y / 150) * 100}%">${spiderSVG(SPIDER_BY_ID[lead.speciesId].look, { size: 54, cut: true, face: 'right' })}</div>` : ''}`;
+      return `<button class="stop ${st.boss ? 'boss' : ''} ${state}" style="left:${x}%;top:${(y / 200) * 100}%" data-stop="${n}" aria-label="${esc(st.title)}">${st.icon}<span class="lbl">${esc(label)}</span></button>
+        ${state === 'current' && lead ? `<div class="map-me" style="left:${x}%;top:${(y / 200) * 100}%">${spiderSVG(SPIDER_BY_ID[lead.speciesId].look, { size: 54, cut: true, face: 'right' })}</div>` : ''}`;
     }).join('');
     const nat = r.spiders.map((id) => { const got = k.found.includes(id); return `<button class="nat ${got ? '' : 'unknown'}" data-nat="${i}" aria-label="${got ? SPIDER_BY_ID[id].name : 'Unknown spider'}">${spiderSVG(SPIDER_BY_ID[id].look, { size: 40, silhouette: !got })}</button>`; }).join('');
     return `<section class="region ${open ? '' : 'locked'}" id="region-${i}" style="--c:${r.color}${art ? `;background-image:url(${art})` : ''}">

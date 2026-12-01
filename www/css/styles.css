@@ -535,7 +535,7 @@ table.io th { background: #efe8d6; }
 .tb-info small { color: var(--muted); }
 
 .kmap { display: flex; flex-direction: column; }
-.region { --c: #5f9a35; position: relative; aspect-ratio: 2 / 3; max-height: 760px; overflow: hidden; background-size: cover; background-position: center; border-top: 5px solid color-mix(in srgb, var(--c) 70%, #000); }
+.region { --c: #5f9a35; position: relative; aspect-ratio: 1 / 2; max-height: 1000px; overflow: hidden; background-size: cover; background-position: center; border-top: 5px solid color-mix(in srgb, var(--c) 70%, #000); }
 .region .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rhead { position: absolute; left: 12px; right: 12px; top: 10px; z-index: 2; background: rgba(255, 253, 246, 0.95); border-radius: 16px; padding: 8px 12px; box-shadow: var(--shadow); border-left: 6px solid var(--c); }
 .rhead h2 { margin: 0; font-size: 1.2rem; line-height: 1.15; display: flex; justify-content: space-between; gap: 8px; }
