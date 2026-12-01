@@ -1161,7 +1161,7 @@ function kingdomMap() {
       const label = st.kind === 'hunt' ? (state === 'current' ? `${Math.min(st.flies, huntProgress(k, S.totalCorrect))}/${st.flies} 🪰` : `${st.flies} flies`) : st.boss ? (r.final ? 'Final boss' : 'Boss') : st.kind === 'treasure' ? 'Treasure' : 'Battle';
       const lead = team[0];
       return `<button class="stop ${st.boss ? 'boss' : ''} ${state}" style="left:${x}%;top:${(y / 150) * 100}%" data-stop="${n}" aria-label="${esc(st.title)}">${st.icon}<span class="lbl">${esc(label)}</span></button>
-        ${state === 'current' && lead ? `<div class="me" style="left:${x}%;top:${(y / 150) * 100}%">${spiderSVG(SPIDER_BY_ID[lead.speciesId].look, { size: 54, drawn: true })}</div>` : ''}`;
+        ${state === 'current' && lead ? `<div class="map-me" style="left:${x}%;top:${(y / 150) * 100}%">${spiderSVG(SPIDER_BY_ID[lead.speciesId].look, { size: 54, drawn: true })}</div>` : ''}`;
     }).join('');
     const nat = r.spiders.map((id) => { const got = k.found.includes(id); return `<button class="nat ${got ? '' : 'unknown'}" data-nat="${i}" aria-label="${got ? SPIDER_BY_ID[id].name : 'Unknown spider'}">${spiderSVG(SPIDER_BY_ID[id].look, { size: 40, drawn: true, silhouette: !got })}</button>`; }).join('');
     return `<section class="region ${open ? '' : 'locked'}" id="region-${i}" style="--c:${r.color}${art ? `;background-image:url(${art})` : ''}">

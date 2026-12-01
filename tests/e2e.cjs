@@ -155,6 +155,8 @@ const shots = process.argv[3] || null;
   await page.waitForSelector('.modal-bg', { state: 'detached' });
   await page.waitForSelector('.move:not([disabled])');
   await shot('20-boss-battle');
+  const meBox = await page.$eval('#me-art', (el) => { const r = el.getBoundingClientRect(); return [r.left, r.right, r.width]; });
+  if (meBox[0] < 0 || meBox[1] > 390 || meBox[2] < 60) throw new Error(`player spider off-screen in battle: ${meBox}`);
   await page.click('#swap-btn');
   await page.waitForSelector('.swap-card');
   await page.click('.swap-card');
