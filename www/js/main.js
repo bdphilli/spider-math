@@ -170,6 +170,19 @@ function go(screen, arg) {
 
 // ---------- welcome / starter ----------
 
+// Loads a progress file made with "Back up progress" (also used when moving to a new web address).
+function restoreBackup() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
+  inp.addEventListener('change', async () => {
+    try {
+      const data = JSON.parse(await inp.files[0].text());
+      if (!data || !Array.isArray(data.spiders)) throw new Error('not a Spider Math backup');
+      save(data); S = load(); configure(S.settings); setPlayerName(S.player); toast('Progress restored'); go(S.spiders.length ? 'home' : 'welcome');
+    } catch (e) { toast('That file is not a Spider Math backup'); }
+  });
+  inp.click();
+}
+
 function welcome() {
   let choice = null;
   const starters = SPIDERS.filter((s) => s.starter);
@@ -184,7 +197,9 @@ function welcome() {
         <b>${sp.name}</b>${stylePill(sp.style)}<span class="sub">${sp.fact.split('.')[0]}.</span></button>`).join('')}
     </div>
     <button class="btn big green" id="start" disabled>Let's go!</button>
+    <p class="center"><button class="btn small ghost" id="w-restore">📂 Have a backup file? Restore it</button></p>
   </main>`;
+  $('#w-restore').addEventListener('click', restoreBackup);
   $$('.starter-card').forEach((b) => b.addEventListener('click', () => {
     choice = b.dataset.id;
     $$('.starter-card').forEach((x) => x.classList.toggle('sel', x === b));
@@ -1483,17 +1498,7 @@ function parent() {
     const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'spider-math-progress.json'; a.click();
   });
-  $('#import').addEventListener('click', () => {
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/json,.json';
-    inp.addEventListener('change', async () => {
-      try {
-        const data = JSON.parse(await inp.files[0].text());
-        if (!data || !Array.isArray(data.spiders)) throw new Error('not a Spider Math backup');
-        save(data); S = load(); configure(S.settings); setPlayerName(S.player); toast('Progress restored'); go(S.spiders.length ? 'home' : 'welcome');
-      } catch (e) { toast('That file is not a Spider Math backup'); }
-    });
-    inp.click();
-  });
+  $('#import').addEventListener('click', restoreBackup);
   $('#wipe').addEventListener('click', () => {
     const m = modal(`<h2>Reset everything?</h2><p>This deletes all spiders and progress on this device.</p>
       <div class="row-btns"><button class="btn big red" id="yes">Yes, reset</button><button class="btn big ghost" data-close>Cancel</button></div>`);
