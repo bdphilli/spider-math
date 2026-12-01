@@ -770,3 +770,27 @@ b, strong { font-weight: 600; }
 .stage.leafy > .ph.idle, .stage.leafy > .ph.bounce { animation: none; }
 .keypad button.go .ic, .btn.green .ic, .btn.red .ic, .btn.blue .ic { color: #fff; }
 .kingdom-card .lc-head b { font-family: var(--serif); white-space: nowrap; }
+
+/* Main screen: in-between look (brighter colours, friendly headings, round photo, photo strip + colour band buttons) */
+/* shared in-between: brighter palette + friendly bold sans headings on home */
+.screen.home { --green: #4f8a2b; --green-d: #3a6a1c; --red: #c4462b; --brown: #7a5634; --blue: #2f79b8; --gold: #e7b52c; }
+.screen.home .sc-head h2 { font-family: 'Lexend', sans-serif; font-weight: 700; letter-spacing: -0.3px; }
+.screen.home .kingdom-card .lc-head b { font-family: 'Lexend', sans-serif; font-weight: 700; }
+/* spider photo back in a round frame on a soft green panel */
+.screen.home .stage.leafy { background: radial-gradient(ellipse at 50% 60%, #d6e8bf 0, #b9d59b 60%, #a3c485 100%); padding: 12px; border-radius: 14px; }
+.screen.home .stage.leafy > .ph { width: var(--s); aspect-ratio: 1; border-radius: 50%; border: 4px solid #fffaf0; box-shadow: 0 6px 14px rgba(20, 40, 10, 0.3); }
+.screen.home .stage.leafy > .ph img { border-radius: 50%; }
+/* B: photo on top, bright coloured label band below */
+.screen.home .big-action.photo { padding: 0; min-height: 0; justify-content: flex-start; text-shadow: none; background-size: 100% 74px; background-position: top center; background-repeat: no-repeat; border-radius: 16px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15); gap: 0; }
+.screen.home .big-action.photo::before { display: none; }
+.screen.home .big-action.photo span { order: 0; width: 100%; height: 70px; display: flex; align-items: flex-end; justify-content: flex-start; padding: 0 0 6px 10px; }
+.screen.home .big-action.photo span .ic { width: 30px; height: 30px; padding: 5px; border-radius: 50%; background: rgba(255, 255, 255, 0.92); }
+.screen.home .big-action.green span .ic { color: #3a6a1c; } .screen.home .big-action.red span .ic { color: #a63a22; }
+.screen.home .big-action.brown span .ic { color: #6a4a2c; } .screen.home .big-action.blue span .ic { color: #2a6aa3; }
+.screen.home .big-action.photo { font-weight: 700; }
+.screen.home .big-action.photo > small { width: 100%; padding: 0 8px 10px; }
+.screen.home .big-action.green.photo { background-color: #4f8a2b; } .screen.home .big-action.red.photo { background-color: #c4462b; }
+.screen.home .big-action.brown.photo { background-color: #7a5634; } .screen.home .big-action.blue.photo { background-color: #2f79b8; }
+
+.screen.home .big-action.photo span { height: 74px; }
+.screen.home .big-action.photo { padding-bottom: 2px; }
