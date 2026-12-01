@@ -490,10 +490,32 @@ function mountNumline(q, box, onSubmit) {
     mk.setAttribute('transform', `translate(${x(i)} ${y})`);
     $('#nl-ok', box).disabled = false;
   };
+  // Works with fingers on every phone browser: place the marker first, then try to keep the drag.
+  // (Some browsers throw on pointer capture for SVG, and older iPhones/iPads have no pointer events.)
   let dragging = false;
-  svg.addEventListener('pointerdown', (e) => { dragging = true; svg.setPointerCapture(e.pointerId); place(e.clientX); });
-  svg.addEventListener('pointermove', (e) => dragging && place(e.clientX));
-  svg.addEventListener('pointerup', () => { dragging = false; });
+  const pointX = (e) => (e.touches && e.touches[0] ? e.touches[0].clientX : e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : e.clientX);
+  const start = (e) => {
+    dragging = true;
+    place(pointX(e));
+    if (e.pointerId !== undefined) { try { svg.setPointerCapture(e.pointerId); } catch { /* fine without it */ } }
+    if (e.cancelable && e.type === 'touchstart') e.preventDefault();
+  };
+  const move = (e) => { if (!dragging) return; place(pointX(e)); if (e.cancelable && e.type === 'touchmove') e.preventDefault(); };
+  const stop = () => { dragging = false; };
+  if (window.PointerEvent) {
+    svg.addEventListener('pointerdown', start);
+    svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerup', stop);
+    svg.addEventListener('pointercancel', stop);
+  } else {
+    svg.addEventListener('touchstart', start, { passive: false });
+    svg.addEventListener('touchmove', move, { passive: false });
+    svg.addEventListener('touchend', stop);
+    svg.addEventListener('mousedown', start);
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', stop);
+  }
+  svg.addEventListener('click', (e) => place(e.clientX)); // a plain tap always lands, even if the events above were eaten
   $('#nl-ok', box).addEventListener('click', () => sel !== null && onSubmit(q.min + sel * q.step));
 }
 
