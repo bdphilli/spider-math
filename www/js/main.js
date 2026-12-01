@@ -815,8 +815,8 @@ function battlePanel(who) {
 
 function arenaHTML() {
   return `${battlePanel('foe')}
-      <div class="fighter foe" id="foe-art">${predatorSVG(PREDATORS[B.foe.predatorId].look, { size: 150 })}</div>
-      <div class="fighter me" id="me-art">${spiderSVG(SPIDER_BY_ID[B.me.speciesId].look, { size: 150, anim: 'idle' })}</div>
+      <div class="fighter foe" id="foe-art">${predatorSVG(PREDATORS[B.foe.predatorId].look, { size: 150, cut: true, face: 'left', anim: 'idle' })}</div>
+      <div class="fighter me" id="me-art">${spiderSVG(SPIDER_BY_ID[B.me.speciesId].look, { size: 150, anim: 'idle', cut: true, face: 'right' })}</div>
       ${battlePanel('me')}`;
 }
 
@@ -974,6 +974,15 @@ function floatNum(who, text, cls) {
   setTimeout(() => n.parentNode && n.parentNode.removeChild(n), 1200);
 }
 
+// A burst where a hit lands, and the whole arena jolts on big hits.
+function impact(who, crit) {
+  const b = document.createElement('div');
+  b.className = `burst ${crit ? 'crit' : ''} ${who === 'foe' ? 'on-foe' : 'on-me'}`;
+  artOf(who).appendChild(b);
+  setTimeout(() => b.parentNode && b.parentNode.removeChild(b), 600);
+  const a = $('#arena'); if (a) replay(a, crit ? 'quake-big' : 'quake');
+}
+
 function setTurn(who) {
   $('#me-art').classList.toggle('turn', who === 'me');
   $('#foe-art').classList.toggle('turn', who === 'foe');
@@ -992,7 +1001,7 @@ async function playEvent(ev) {
     return;
   }
   if (ev.anim === 'faint') {
-    replay(artOf('me'), 'stunned');
+    replay(artOf('me'), 'faint');
     sfx('lose');
     await pause(1400);
     return;
@@ -1000,12 +1009,15 @@ async function playEvent(ev) {
   if (ev.anim === 'hit') {
     const attacker = ev.target === 'foe' ? 'me' : 'foe';
     replay(artOf(attacker), 'lunge');
-    await pause(260);
+    await pause(300);
     replay(artOf(ev.target), 'shake');
+    impact(ev.target, ev.crit);
     sfx('hit');
     floatNum(ev.target, `−${ev.dmg}`, ev.crit ? 'crit' : '');
     hpOf(ev.target, ev);
     renderBadges();
+    const left = ev.target === 'foe' ? ev.foeHp : ev.meHp;
+    if (left <= 0) { await pause(450); artOf(ev.target).classList.add('faint'); }
     await pause(1300);
     return;
   }

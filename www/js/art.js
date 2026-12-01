@@ -534,20 +534,25 @@ function centipedeArt(P, id) {
 }
 
 // Photo when we have one (drawing kept as a fallback if the image fails), drawing otherwise.
-function photoFrame(id, size, anim, cls, kind, fallback) {
+// opts.cut asks for the cut-out version (no background) facing opts.face ('left' or 'right').
+function photoFrame(id, size, anim, cls, kind, fallback, opts = {}) {
   const p = PHOTOS[id];
   if (!p) return fallback;
+  if (opts.cut && p.cut) {
+    const flip = opts.face && p.faces && opts.face !== p.faces ? ' flip' : '';
+    return `<span class="cut cut-${kind} ${anim} ${cls}" style="--s:${size}px"><img class="${flip}" src="img/photos/${p.cut}" alt="" decoding="async" onerror="this.parentNode.classList.add('nophoto')"><span class="ph-fallback">${fallback}</span></span>`;
+  }
   return `<span class="ph ph-${kind} ${anim} ${cls}" style="--s:${size}px"><img src="img/photos/${p.file}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('nophoto')"><span class="ph-fallback">${fallback}</span></span>`;
 }
 
 export function spiderSVG(lookId, opts = {}) {
   const svg = drawSpider(lookId, opts);
   if (opts.silhouette || opts.drawn) return svg;
-  return photoFrame(lookId, opts.size || 200, opts.anim || '', opts.cls || '', 'spider', svg);
+  return photoFrame(lookId, opts.size || 200, opts.anim || '', opts.cls || '', 'spider', svg, opts);
 }
 
 export function predatorSVG(lookId, opts = {}) {
   const svg = drawPredator(lookId, opts);
   if (opts.drawn) return svg;
-  return photoFrame(lookId, opts.size || 200, opts.anim || '', opts.cls || '', 'pred', svg);
+  return photoFrame(lookId, opts.size || 200, opts.anim || '', opts.cls || '', 'pred', svg, opts);
 }

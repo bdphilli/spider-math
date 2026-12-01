@@ -1,10 +1,11 @@
 // Real photos from Wikimedia Commons (freely licensed). Files live in www/img/photos/.
 // Each entry: { file, artist, license, licenseUrl, source }. A missing entry falls back to the drawing.
 // Entries with { painted: true } are illustrations made for this game: no outside credit needed.
+// cut: the same animal with no background, used in battles. faces: which way it looks in the cut-out.
 export const PHOTOS = {
   zebra: { file: 'zebra.webp', painted: true },
-  goliath: { file: 'goliath.webp', painted: true },
-  tarantulaHawk: { file: 'tarantulaHawk.webp', painted: true },
+  goliath: { file: 'goliath.webp', cut: 'goliath-cut.webp', faces: 'left', painted: true },
+  tarantulaHawk: { file: 'tarantulaHawk.webp', cut: 'tarantulaHawk-cut.webp', faces: 'left', painted: true },
 };
 export const CREDITED = Object.keys(PHOTOS).filter((id) => !PHOTOS[id].painted);
 
