@@ -828,8 +828,17 @@ function lineupHTML() {
   return `<div class="lineup"><div><small>Your team</small>${mine}</div><div><small>Predators</small>${foes}</div></div>`;
 }
 
+// The battle takes place in a habitat: the map region you're in, or your spider's home region.
+function battleBackdrop() {
+  const r = B.team ? REGIONS[Math.min(REGIONS.length - 1, Math.floor(K().done / STOPS_PER_REGION))] : REGION_OF[B.me.speciesId];
+  return r && REGION_ART[r.id];
+}
+
 function renderArena() {
   $('#arena').innerHTML = arenaHTML();
+  const bg = battleBackdrop();
+  $('#arena').classList.toggle('habitat', !!bg);
+  $('#arena').style.backgroundImage = bg ? `url(${bg})` : '';
   const M = MATCH[B.match];
   $('#match').className = `match-chip match-${B.match}`;
   $('#match').textContent = `${M.icon} ${M.label}`;
@@ -840,7 +849,7 @@ function battleScreen(intro) {
   const M = MATCH[B.match];
   app.innerHTML = `<main class="screen battle">
     <div class="bhead"><span class="round" id="round">Round 1</span><span class="match-chip match-${B.match}" id="match">${M.icon} ${M.label}</span><button class="help-btn" id="b-help" aria-label="How battles work">❓</button></div>
-    <div class="arena" id="arena">${arenaHTML()}</div>
+    ${(() => { const bg = battleBackdrop(); return `<div class="arena ${bg ? 'habitat' : ''}" id="arena"${bg ? ` style="background-image:url(${bg})"` : ''}>${arenaHTML()}</div>`; })()}
     ${B.team ? `<div id="lineup">${lineupHTML()}</div>` : ''}
     <div class="msgbox" id="msg"></div>
     <div class="scout" id="scout"></div>

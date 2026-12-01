@@ -3,9 +3,9 @@
 // Entries with { painted: true } are illustrations made for this game: no outside credit needed.
 // cut: the same animal with no background, used in battles. faces: which way it looks in the cut-out.
 export const PHOTOS = {
-  zebra: { file: 'zebra.webp', painted: true },
+  zebra: { file: 'zebra.webp', cut: 'zebra-cut.webp', faces: 'left', painted: true },
   goliath: { file: 'goliath.webp', cut: 'goliath-cut.webp', faces: 'left', painted: true },
-  tarantulaHawk: { file: 'tarantulaHawk.webp', cut: 'tarantulaHawk-cut.webp', faces: 'left', painted: true },
+  tarantulaHawk: { file: 'tarantulaHawk.webp', cut: 'tarantulaHawk-cut.webp', faces: 'right', painted: true },
 };
 export const CREDITED = Object.keys(PHOTOS).filter((id) => !PHOTOS[id].painted);
 
