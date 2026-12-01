@@ -44,7 +44,12 @@ function teamSpiders() {
   const lg = K();
   lg.team = lg.team.filter((id, i, a) => a.indexOf(id) === i && S.spiders.some((s) => s.id === id)).slice(0, TEAM_MAX);
   if (!lg.team.length && S.spiders.length) lg.team = [(S.spiders.find((s) => s.id === S.activeId) || S.spiders[0]).id];
+  // Older saves kept a team of 1 even after adopting more spiders: fill the team up once.
+  if (!lg.filled) { fillTeam(lg); lg.filled = true; }
   return lg.team.map((id) => S.spiders.find((s) => s.id === id));
+}
+function fillTeam(lg) {
+  for (const s of [...S.spiders].sort((a, b) => b.level - a.level)) if (lg.team.length < TEAM_MAX && !lg.team.includes(s.id)) lg.team.push(s.id);
 }
 const avgLevel = (list) => Math.max(1, Math.round(list.reduce((a, s) => a + s.level, 0) / Math.max(1, list.length)));
 const totalStars = () => TOPICS.reduce((a, t) => a + starsFor(S.topics[t.id]), 0);
@@ -697,6 +702,7 @@ function den() {
     bumpSilk(-cost);
     const s = makeSpider(sp.id);
     S.spiders.push(s);
+    if (mapOn() && K().team.length < TEAM_MAX) K().team.push(s.id); // new spiders join the map team when there's room
     persist();
     sfx('levelup'); confetti();
     modal(`<div class="levelup"><h2>New spider!</h2><div class="stage leafy">${spiderSVG(sp.look, { size: 200, anim: 'bounce' })}</div>
@@ -876,7 +882,7 @@ function battleScreen(intro) {
     <div class="msgbox" id="msg"></div>
     <div class="scout" id="scout"></div>
     <div class="moves" id="moves"></div>
-    <div class="bfoot"><span id="next-unlock"></span>${B.team ? '<button class="link-btn swap-btn" id="swap-btn">🔄 Swap spider</button>' : ''}<button class="link-btn" id="run-btn">🏃 Run away</button></div>
+    <div class="bfoot"><span id="next-unlock"></span>${B.team && B.team.length > 1 ? '<button class="link-btn swap-btn" id="swap-btn">🔄 Swap spider</button>' : B.team ? '<span class="sub">🔄 Swap needs 2+ spiders on your team</span>' : ''}<button class="link-btn" id="run-btn">🏃 Run away</button></div>
   </main>`;
   $('#b-help').addEventListener('click', () => battleGuide());
   $('#run-btn').addEventListener('click', () => pickMove('run'));
@@ -1278,7 +1284,8 @@ function stopSheet(n) {
     if (!ready.length) block = '💤 Your whole team is resting. Answer math questions to heal them!';
     else if (S.tickets <= 0) block = `Answer ${TICKET_EVERY - S.ticketProgress} more question${TICKET_EVERY - S.ticketProgress === 1 ? '' : 's'} right to earn a battle!`;
     body = `<div class="dn-foes">${foes.map((pid) => { const P = PREDATORS[pid]; return `<div class="dn-foe">${predatorSVG(P.look, { size: 84 })}<b>${P.name}</b>${stylePill(PRED_STYLE[P.type])}<small>${FOE_KINDS[P.type].icon} ${FOE_KINDS[P.type].big}</small></div>`; }).join('')}</div>
-      <p class="sub">${st.boss ? (foes.length === 1 ? 'One predator.' : `${foes.length} predators, one after another. You face one for each spider you bring.`) : 'One predator blocks the trail. Your team can swap in and out.'}</p>
+      <p class="sub">${st.boss ? `${foes.length === 1 ? 'One predator.' : `${foes.length} predators, one after another.`} One predator comes for each spider on your team.` : 'One predator blocks the trail. Your team can swap in and out.'}</p>
+      ${st.boss && team.length < Math.min(TEAM_MAX, st.foes.length) ? `<p class="lvl-note low">🕸️ Your team has ${team.length} spider${team.length === 1 ? '' : 's'}, so ${team.length === 1 ? 'only 1 predator comes' : `${team.length} predators come`}. ${S.spiders.length > team.length ? 'Tap your team at the top of the map to add more!' : 'Adopt more spiders in the Den to face all 3!'}</p>` : ''}
       ${state === 'current' ? `<p class="lvl-note ${lvl >= rec ? 'ok' : 'low'}">${lvl >= rec ? '💪' : '📈'} Best for team level <b>${rec}</b>. Your team: <b>${lvl}</b>.${lvl < rec ? ' Hunt for flies to level up, or try it anyway!' : ''}</p>` : ''}
       ${state === 'current' && k.losses ? `<p class="lvl-note ok">😮‍💨 The predators are tired from last time: <b>${Math.round((1 - Math.max(0.6, 1 - 0.08 * k.losses)) * 100)}% weaker</b>.</p>` : ''}
       ${state === 'current' && ready.some((t) => t.hp < maxHP(t)) ? '<p class="hp-warn">❤️ Some of your team is hurt. Answer math questions to heal up first!</p>' : ''}
