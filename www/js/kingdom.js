@@ -80,7 +80,8 @@ export function stopAt(n) {
 export const recLevel = (stop, round = 1) => stop.rec + (round - 1) * 3;
 
 // A boss brings one predator per spider on your team (1 spider = 1 predator), so no one is locked out.
-export const foesFor = (stop, teamSize) => (stop.boss ? stop.foes.slice(0, Math.max(1, Math.min(teamSize, stop.foes.length))) : stop.foes);
+// A boss always sends its whole gang of 3; a smaller team meets weaker predators (see stopPower).
+export const foesFor = (stop) => stop.foes;
 
 // Predator strength. Rises along the trail and round by round. A team below the recommended level
 // meets stronger predators, above it weaker ones (so leveling up always helps). Each loss at this
@@ -88,7 +89,7 @@ export const foesFor = (stop, teamSize) => (stop.boss ? stop.foes.slice(0, Math.
 export function stopPower(stop, teamLevel, round = 1, teamSize = 3, losses = 0) {
   const rec = recLevel(stop, round);
   const step = 1 + (stop.n / TOTAL_STOPS) * 0.2 + (round - 1) * 0.05;
-  const size = stop.boss ? [0.88, 0.88, 0.95, 1][Math.min(3, teamSize)] : 1;
+  const size = stop.boss ? [0.55, 0.55, 0.78, 1][Math.min(3, teamSize)] : 1;
   const lvl = Math.min(1.3, Math.max(0.75, 1 + (rec - teamLevel) * 0.05));
   const soften = Math.max(0.6, 1 - 0.08 * losses);
   const first = stop.ri === 0 ? 0.9 : 1; // the Backyard is a gentle start
