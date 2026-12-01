@@ -1,5 +1,5 @@
 // Offline support: keeps a copy of the app on the phone. Progress itself lives in localStorage.
-const CACHE = 'spider-math-v4';
+const CACHE = 'spider-math-v5';
 const FILES = [
   './',
   'index.html',
