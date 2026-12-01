@@ -554,7 +554,7 @@ table.io th { background: #efe8d6; }
 .stop.boss { width: 76px; height: 76px; font-size: 2.1rem; border-color: var(--red); }
 .stop.boss.done { border-color: var(--gold); }
 .stop.boss.current { border-color: #ff8a1e; }
-.me { position: absolute; z-index: 4; width: 54px; height: 54px; pointer-events: none; transform: translate(-115%, -95%); animation: meBob 1.6s ease-in-out infinite; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.3)); }
+.region .me { position: absolute; z-index: 4; width: 54px; height: 54px; pointer-events: none; transform: translate(-115%, -95%); animation: meBob 1.6s ease-in-out infinite; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.3)); }
 @keyframes stopPulse { 50% { box-shadow: 0 0 0 10px rgba(255, 138, 30, 0.35), 0 4px 0 rgba(40, 30, 10, 0.28); } }
 @keyframes meBob { 50% { transform: translate(-115%, -108%); } }
 .lockfog { position: absolute; inset: 0; z-index: 5; background: rgba(40, 36, 28, 0.42); display: grid; place-items: center; padding: 16px; }
@@ -572,4 +572,4 @@ table.io th { background: #efe8d6; }
 .found { display: grid; grid-template-columns: 70px 1fr; gap: 10px; align-items: center; background: #f6f1e2; border-radius: 14px; padding: 6px 10px; }
 .found b { display: block; line-height: 1.15; }
 .found small { color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { .stop.current, .me { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .stop.current, .region .me { animation: none; } }
