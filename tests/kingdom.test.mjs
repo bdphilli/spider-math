@@ -46,7 +46,7 @@ export function simStop(stop, ids, level, smart, round = 1, N = 400, losses = 0)
 }
 
 const fights = Array.from({ length: TOTAL_STOPS }, (_, n) => stopAt(n)).filter((s) => s.kind === 'battle' || s.boss);
-const teams = { solo: ['zebra'], starters: ['zebra', 'orb', 'crab'] };
+const teams = { solo: ['zebra'], duo: ['orb', 'crab'], starters: ['zebra', 'orb', 'crab'] };
 for (const [name, ids] of Object.entries(teams)) {
   console.log(`\n${name}: stop | at level bite/smart | 3 below | 3 below after 3 losses`);
   for (const st of fights) {
@@ -59,6 +59,9 @@ for (const [name, ids] of Object.entries(teams)) {
 // Nobody gets stuck: a team 3 levels low, playing smart, must have a real chance once the predators tire.
 for (const st of fights) {
   const L = Math.max(1, recLevel(st) - 3);
-  const w = simStop(st, teams.starters, L, true, 1, 400, 5);
-  if (w < 50) { console.error(`FAIL: ${st.region.name} ${st.kind} only ${w}% after 5 losses at Lv ${L}`); process.exitCode = 1; }
+  // Bosses are full strength for any team size, so this checks a full team of 3 (a lone spider needs teammates).
+  for (const [name, ids] of Object.entries({ starters: teams.starters })) {
+    const w = simStop(st, ids, L, true, 1, 400, 5);
+    if (w < 50) { console.error(`FAIL: ${name} at ${st.region.name} ${st.kind} only ${w}% after 5 losses at Lv ${L}`); process.exitCode = 1; }
+  }
 }
