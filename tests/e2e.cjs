@@ -104,6 +104,8 @@ const shots = process.argv[3] || null;
 
   // Battle
   await page.evaluate(() => { window.__fast = true; });
+  const ticketsBefore = await page.evaluate(() => window.__sm.S.tickets);
+  if (!(await page.textContent('#battle-btn')).includes('Train')) throw new Error('home button should say Train with the map on');
   await page.click('#battle-btn');
   await page.waitForSelector('.pred-card');
   await shot('08-pick-battle');
@@ -123,6 +125,8 @@ const shots = process.argv[3] || null;
   await page.waitForSelector('.modal-bg');
   await shot('10-battle-end');
   console.log('battle result:', await page.evaluate(() => window.__sm.battle.result));
+  if ((await page.evaluate(() => window.__sm.S.tickets)) !== ticketsBefore) throw new Error('training used a battle ticket');
+  if (!(await page.evaluate(() => window.__sm.battle.training && !window.__sm.battle.team))) throw new Error('training should be 1 spider vs 1 predator');
 
   // Spider Kingdom map: a finished fly hunt clears itself, treasure finds a spider, team of 3 fights a boss
   await page.goto(base); await page.waitForSelector('.spider-card');

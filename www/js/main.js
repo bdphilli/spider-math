@@ -227,7 +227,7 @@ function home() {
   const s = active();
   const sp = SPIDER_BY_ID[s.speciesId];
   const m = maxHP(s);
-  const canBattle = S.tickets > 0 && !s.resting && s.hp > 0;
+  const canBattle = (mapOn() || S.tickets > 0) && !s.resting && s.hp > 0;
   app.innerHTML = `${topBar(`Hi, ${esc(S.player)}!`)}
   <main class="screen home">
     <section class="card spider-card">
@@ -244,7 +244,9 @@ function home() {
     ${mapOn() ? kingdomCard() : ''}
     <section class="actions">
       <button class="big-action green" data-go="topics"><span>🪰</span>Hunt for Flies<small>Answer math, earn 🕸️ silk and XP</small></button>
-      <button class="big-action red ${canBattle ? '' : 'dim'}" id="battle-btn"><span>⚔️</span>Battle<small>${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready · ${S.ticketProgress}/${TICKET_EVERY} to next</small></button>
+      ${mapOn()
+        ? `<button class="big-action red ${canBattle ? '' : 'dim'}" id="battle-btn"><span>🏋️</span>Train<small>1 spider vs 1 predator · free · earns XP</small></button>`
+        : `<button class="big-action red ${canBattle ? '' : 'dim'}" id="battle-btn"><span>⚔️</span>Battle<small>${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready · ${S.ticketProgress}/${TICKET_EVERY} to next</small></button>`}
       <button class="big-action brown" data-go="den"><span>🕸️</span>Spider Den<small>${S.spiders.length} of ${SPIDERS.length} spiders</small></button>
       <button class="big-action blue" data-go="bonus"><span>⏱️</span>Bonus Round<small>60 seconds. Best: ${S.bonusBest}</small></button>
     </section>
@@ -255,7 +257,7 @@ function home() {
   $('#info').addEventListener('click', () => factCard(sp));
   $('#battle-btn').addEventListener('click', () => {
     if (s.resting || s.hp <= 0) return toast(`${esc(displayName(s))} is resting. Answer questions to heal it! 🩹`);
-    if (S.tickets <= 0) return toast(`Answer ${TICKET_EVERY - S.ticketProgress} more question${TICKET_EVERY - S.ticketProgress === 1 ? '' : 's'} right to earn a battle!`);
+    if (!mapOn() && S.tickets <= 0) return toast(`Answer ${TICKET_EVERY - S.ticketProgress} more question${TICKET_EVERY - S.ticketProgress === 1 ? '' : 's'} right to earn a battle!`);
     sfx('tap'); go('hunt');
   });
   holdToOpen($('#parent'), () => go('parent'));
@@ -737,16 +739,19 @@ function stylePill(style) { return `<span class="style-pill st-${style}">${STYLE
 function battleSelect() {
   const s = active();
   const sp = SPIDER_BY_ID[s.speciesId];
-  app.innerHTML = `${topBar('Choose a battle', 'home')}
+  const train = mapOn();
+  app.innerHTML = `${topBar(train ? 'Train' : 'Choose a battle', 'home')}
   <main class="screen hunt">
-    <p class="hint-text">These are real enemies of the <b>${sp.name}</b> ${stylePill(sp.style)}. Pick one to battle! (${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready)</p>
+    <p class="hint-text">${train
+      ? `🏋️ Training: <b>${esc(displayName(s))}</b> takes on one real enemy of the <b>${sp.name}</b> ${stylePill(sp.style)}. It's free and earns XP. Map battles (with your team) are on the 🗺️ map.`
+      : `These are real enemies of the <b>${sp.name}</b> ${stylePill(sp.style)}. Pick one to battle! (${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready)`}</p>
     ${s.hp < maxHP(s) ? `<p class="hp-warn">❤️ ${esc(displayName(s))} has <b>${s.hp}/${maxHP(s)}</b> health. Answer math questions to heal up before a tough battle!</p>` : ''}
     ${triangleHTML()}
     <div class="pred-list">
       ${sp.predators.map((pid) => {
         const P = PREDATORS[pid]; const mt = battleMatch(sp.id, pid); const M = MATCH[mt.kind];
         return `<button class="pred-card" data-p="${pid}">${predatorSVG(P.look, { size: 110 })}<div><b>${P.name}</b> ${stylePill(mt.theirs)}<small>${P.fact}</small><small class="habit">${FOE_KINDS[P.type].icon} <span class="hl">Habit:</span> ${FOE_KINDS[P.type].habit}</small>
-          <span class="pill match-${mt.kind}">${M.icon} ${M.label}${mt.kind === 'weak' ? ' · bonus prize' : ''}</span></div></button>`;
+          <span class="pill match-${mt.kind}">${M.icon} ${M.label}${mt.kind === 'weak' ? (train ? ' · bonus XP' : ' · bonus prize') : ''}</span></div></button>`;
       }).join('')}
     </div>
   </main>`;
@@ -792,14 +797,16 @@ function battleGuide(onDone) {
 let B = null;
 function battle(predatorId) {
   const s = active();
-  if (S.tickets <= 0 || s.resting) return go('home');
-  S.tickets -= 1;
+  const train = mapOn(); // with the map on, home battles are free training (1 spider vs 1 predator)
+  if ((!train && S.tickets <= 0) || s.resting || s.hp <= 0) return go('home');
+  if (!train) S.tickets -= 1;
   s.battles = (s.battles || 0) + 1;
   persist();
   B = createBattle(s, predatorId);
+  B.training = train;
   const P = PREDATORS[predatorId];
   const first = B.foeFirst ? `⚡ ${P.name} is faster (speed ${B.foe.speed} vs ${B.me.stats.speed}) and goes first!` : `⚡ ${B.me.name} is faster (speed ${B.me.stats.speed} vs ${B.foe.speed}) and goes first!`;
-  battleScreen(`A wild ${P.name} appears! ${first}`);
+  battleScreen(`${train ? `🏋️ Training vs a ${P.name}!` : `A wild ${P.name} appears!`} ${first}`);
 }
 
 // Map battle: your team against the predators at the current stop.
@@ -1127,12 +1134,13 @@ function battleEnd() {
   let levels = [];
   if (B.result === 'win') {
     const rw = winReward(s.level, B.match);
+    if (B.training) rw.silk = 0; // training earns XP only; silk comes from math and the map
     bumpSilk(rw.silk);
     levels = giveXP(s, rw.xp);
     s.wins = (s.wins || 0) + 1;
     sfx('win'); confetti();
-    html = `<h2>You won! 🏆</h2><div class="stage leafy">${spiderSVG(SPIDER_BY_ID[s.speciesId].look, { size: 160, anim: 'bounce' })}</div>
-      <p class="big-text">+${rw.silk} 🕸️ silk · +${rw.xp} XP</p>
+    html = `<h2>${B.training ? 'Training win! 🏋️' : 'You won! 🏆'}</h2><div class="stage leafy">${spiderSVG(SPIDER_BY_ID[s.speciesId].look, { size: 160, anim: 'bounce' })}</div>
+      <p class="big-text">${rw.silk ? `+${rw.silk} 🕸️ silk · ` : ''}+${rw.xp} XP</p>
       ${s.hp < maxHP(s) ? '<p class="sub">Answer math questions to heal the scratches. ❤️</p>' : ''}`;
   } else if (B.result === 'lose') {
     s.hp = 0; s.resting = true;
@@ -1142,12 +1150,17 @@ function battleEnd() {
   } else {
     html = `<h2>Escaped!</h2><p>${esc(displayName(s))} got away safely.</p>`;
   }
-  S.battles.push({ at: Date.now(), spider: s.speciesId, foe: B.foe.predatorId, result: B.result, rounds: B.round });
+  S.battles.push({ at: Date.now(), spider: s.speciesId, foe: B.foe.predatorId, result: B.result, rounds: B.round, training: !!B.training });
   if (S.battles.length > 60) S.battles.shift();
   persist();
   const m = modal(`<div class="levelup">${html}<div class="row-btns">
-      ${B.result === 'lose' ? '<button class="btn big green" id="heal-go">🩹 Heal with math</button>' : ''}
+      ${B.result === 'lose' ? '<button class="btn big green" id="heal-go">🩹 Heal with math</button>' : B.training && s.hp > 0 ? '<button class="btn big green" id="train-go">🏋️ Train again</button>' : ''}
+      ${B.training ? '<button class="btn big ghost" id="map-go">🗺️ Map</button>' : ''}
       <button class="btn big ghost" id="home-go">Home</button></div></div>`);
+  const tg = m.el.querySelector('#train-go');
+  tg && tg.addEventListener('click', () => { m.close(); go('hunt'); });
+  const mg = m.el.querySelector('#map-go');
+  mg && mg.addEventListener('click', () => { m.close(); go('map'); });
   const hg = m.el.querySelector('#heal-go');
   hg && hg.addEventListener('click', () => { m.close(); go('topics'); });
   m.el.querySelector('#home-go').addEventListener('click', () => { m.close(); go('home'); });
