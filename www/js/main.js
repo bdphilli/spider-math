@@ -1,7 +1,7 @@
 import { TOPICS, TOPIC_BY_ID, makeQuestion, checkAnswer, topicStat, record, starsFor, quickFact, TIER_NAMES, setPlayerName, fr } from './math.js';
 import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt, power, maxHP, makeSpider, displayName, movesFor, giveXP, heal, answersToWake, DANGER_LABEL, STYLES, PRED_STYLE } from './spiders.js';
 import { spiderSVG, predatorSVG } from './art.js';
-import { PHOTOS, photoCredit } from './photos.js';
+import { PHOTOS, CREDITED, photoCredit } from './photos.js';
 import { createBattle, createTeamBattle, swapIn, benchOf, teamHp, playerTurn, foeTurn, run as runAway, winReward, battleMatch, foeInfo, estimate, effects, MATCH, FOE_KINDS } from './battle.js';
 import { REGIONS, REGION_ART, REGION_OF, TEAM_MAX, TOTAL_STOPS, STOPS_PER_REGION, defaultKingdom, stopAt, foesFor, stopPower, recLevel, stopReward, huntProgress } from './kingdom.js';
 import { regionScene, STOP_POS } from './mapart.js';
@@ -275,7 +275,7 @@ function holdToOpen(el, fn) {
 function showCredits() {
   const names = { ...Object.fromEntries(SPIDERS.map((x) => [x.id, x.name])), ...Object.fromEntries(Object.entries(PREDATORS).map(([k, v]) => [k, v.name])) };
   modal(`<h2>📷 Photo credits</h2><p class="sub">Real photos from Wikimedia Commons, shared under free licenses. Thank you, photographers!</p>
-    <ul class="credits-list">${Object.keys(PHOTOS).map((id) => `<li><b>${names[id] || id}</b>: ${photoCredit(id, false)}</li>`).join('')}</ul>
+    <ul class="credits-list">${CREDITED.map((id) => `<li><b>${names[id] || id}</b>: ${photoCredit(id, false)}</li>`).join('')}</ul>
     <button class="btn big green" data-close>Close</button>`, { cls: 'tall' });
 }
 
@@ -283,7 +283,7 @@ function factCard(sp, owned = true) {
   const st = SPIDER_BY_ID[sp.id].base;
   modal(`<div class="factcard">
     <div class="stage leafy">${spiderSVG(sp.look, { size: 200, silhouette: !owned })}</div>
-    ${owned && PHOTOS[sp.id] ? `<p class="photo-credit">${photoCredit(sp.id)}</p>` : ''}
+    ${owned && CREDITED.includes(sp.id) ? `<p class="photo-credit">${photoCredit(sp.id)}</p>` : ''}
     <h2>${sp.name}</h2>
     <p class="sub"><i>${sp.sci}</i> · Rank ${sp.rank} of ${SPIDERS.length} · Power ${power(st)}</p>
     <p>${stylePill(sp.style)} <span class="sub">${STYLES[sp.style].why}</span></p>
@@ -661,7 +661,7 @@ function den() {
         </div>`;
       }).join('')}
     </div>
-    ${Object.keys(PHOTOS).length ? '<p class="center"><button class="btn small ghost" id="credits">📷 Photo credits</button></p>' : ''}
+    ${CREDITED.length ? '<p class="center"><button class="btn small ghost" id="credits">📷 Photo credits</button></p>' : ''}
   </main>`;
   bindTopBar();
   const cr = $('#credits'); if (cr) cr.addEventListener('click', showCredits);
