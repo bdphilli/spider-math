@@ -119,8 +119,8 @@ svg.hop { animation-iteration-count: 1; }
 .title { font-size: 2.4rem; color: var(--green-d); }
 .field { display: flex; flex-direction: column; gap: 6px; font-weight: 700; text-align: left; }
 .field input { padding: 12px 14px; border-radius: 14px; border: 2px solid var(--line); font-size: 1.15rem; background: #fff; }
-.starter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.starter-card { background: var(--card); border: 3px solid var(--line); border-radius: 16px; padding: 6px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.starter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.starter-card { background: var(--card); border: 3px solid var(--line); border-radius: 16px; padding: 6px 4px 8px; display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 2px; }
 .starter-card svg { background: radial-gradient(circle, #cfe3b4 0, #b5d196 70%); border-radius: 12px; max-width: 100%; height: auto; }
 .starter-card b { font-size: 0.86rem; line-height: 1.1; }
 .starter-card .sub { font-size: 0.72rem; line-height: 1.15; }
@@ -627,3 +627,6 @@ table.io th { background: #efe8d6; }
 /* small round photos (team, lineups, map, pickers) get a thinner frame */
 .lu .ph, .lc-sp .ph, .nat .ph, .tb-team .ph, .found .ph, .pick-card .ph, .swap-card .ph, .dn-foe .ph { border-width: 2px; box-shadow: 0 2px 5px rgba(20, 40, 10, 0.3); }
 .map-me .cut img { filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.45)); }
+/* Starter photos shrink to fit narrow phones (3 cards across) */
+.starter-card .ph { width: 100%; max-width: var(--s); height: auto; aspect-ratio: 1; }
+.starter-card b, .starter-card .sub { overflow-wrap: anywhere; }
