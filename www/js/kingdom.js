@@ -89,7 +89,7 @@ export const foesFor = (stop) => stop.foes;
 export function stopPower(stop, teamLevel, round = 1, teamSize = 3, losses = 0) {
   const rec = recLevel(stop, round);
   const step = 1 + (stop.n / TOTAL_STOPS) * 0.2 + (round - 1) * 0.05;
-  const size = stop.boss ? [0.55, 0.55, 0.78, 1][Math.min(3, teamSize)] : 1;
+  const size = 1; // bosses are full strength whatever the team size (Dr's call)
   const lvl = Math.min(1.3, Math.max(0.75, 1 + (rec - teamLevel) * 0.05));
   const soften = Math.max(0.6, 1 - 0.08 * losses);
   const first = stop.ri === 0 ? 0.9 : 1; // the Backyard is a gentle start

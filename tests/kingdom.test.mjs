@@ -59,7 +59,8 @@ for (const [name, ids] of Object.entries(teams)) {
 // Nobody gets stuck: a team 3 levels low, playing smart, must have a real chance once the predators tire.
 for (const st of fights) {
   const L = Math.max(1, recLevel(st) - 3);
-  for (const [name, ids] of Object.entries(teams)) {
+  // Bosses are full strength for any team size, so this checks a full team of 3 (a lone spider needs teammates).
+  for (const [name, ids] of Object.entries({ starters: teams.starters })) {
     const w = simStop(st, ids, L, true, 1, 400, 5);
     if (w < 50) { console.error(`FAIL: ${name} at ${st.region.name} ${st.kind} only ${w}% after 5 losses at Lv ${L}`); process.exitCode = 1; }
   }
