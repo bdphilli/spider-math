@@ -12,7 +12,7 @@ export const STATS = [
 ];
 
 // danger: 0 harmless, 1 mild bite, 2 see a doctor, 3 medically dangerous
-// stars: total topic stars needed to unlock; cost: silk to adopt once unlocked
+// flies: right answers needed to unlock (classic game); cost: silk to adopt once unlocked
 export const SPIDERS = [
   {
     id: 'zebra', look: 'zebra', name: 'Zebra Jumping Spider', sci: 'Salticus scenicus', starter: true, rank: 1,
@@ -39,7 +39,7 @@ export const SPIDERS = [
     predators: ['wren', 'mudDauber', 'anole'], signature: { name: 'Color Change', icon: '🌼', stat: 'stealth', desc: 'Hides, then strikes for a sure critical hit.' },
   },
   {
-    id: 'wolf', look: 'wolf', name: 'Carolina Wolf Spider', sci: 'Hogna carolinensis', rank: 4, stars: 3, cost: 60,
+    id: 'wolf', look: 'wolf', name: 'Carolina Wolf Spider', sci: 'Hogna carolinensis', rank: 4,
     base: { hp: 48, bite: 28, venom: 16, armor: 22, speed: 42, silk: 8, stealth: 34 },
     size: 'Body up to 3.5 cm, legs up to 10 cm across', home: 'Fields and deserts across North America',
     eats: 'Crickets, beetles and other spiders. It hunts by running them down.', danger: 1,
@@ -47,7 +47,7 @@ export const SPIDERS = [
     predators: ['spiderWasp', 'toad', 'desertCentipede'], signature: { name: 'Charge', icon: '🐺', stat: 'speed', desc: 'Strikes first and hits twice.' },
   },
   {
-    id: 'golden', look: 'golden', name: 'Golden Silk Orb-Weaver', sci: 'Trichonephila clavipes', rank: 5, stars: 6, cost: 100,
+    id: 'golden', look: 'golden', name: 'Golden Silk Orb-Weaver', sci: 'Trichonephila clavipes', rank: 5,
     base: { hp: 50, bite: 22, venom: 18, armor: 20, speed: 20, silk: 72, stealth: 24 },
     size: 'Body up to 4 cm, legs up to 12 cm across', home: 'Warm forests from the southern USA to Argentina',
     eats: 'Flying insects, and sometimes even small birds that tangle in its giant web', danger: 1,
@@ -55,7 +55,7 @@ export const SPIDERS = [
     predators: ['wren', 'spiderWasp', 'anole'], signature: { name: 'Golden Net', icon: '✨', stat: 'silk', desc: 'A giant web: traps and damages the enemy.' },
   },
   {
-    id: 'recluse', look: 'recluse', name: 'Brown Recluse', sci: 'Loxosceles reclusa', rank: 6, stars: 9, cost: 150,
+    id: 'recluse', look: 'recluse', name: 'Brown Recluse', sci: 'Loxosceles reclusa', rank: 6,
     base: { hp: 46, bite: 22, venom: 62, armor: 22, speed: 30, silk: 22, stealth: 58 },
     size: 'Body about 1 cm, legs up to 3 cm across', home: 'Dark, quiet places in the central and southern USA',
     eats: 'Small insects, hunted at night', danger: 2,
@@ -63,7 +63,7 @@ export const SPIDERS = [
     predators: ['gecko', 'desertCentipede', 'spiderWasp'], signature: { name: 'Hide & Strike', icon: '🎻', stat: 'stealth', desc: 'Vanishes for a turn, then a venom bite.' },
   },
   {
-    id: 'widow', look: 'widow', name: 'Southern Black Widow', sci: 'Latrodectus mactans', rank: 7, stars: 13, cost: 210,
+    id: 'widow', look: 'widow', name: 'Southern Black Widow', sci: 'Latrodectus mactans', rank: 7,
     base: { hp: 48, bite: 24, venom: 84, armor: 22, speed: 26, silk: 50, stealth: 40 },
     size: 'Body about 1.3 cm, legs up to 4 cm across', home: 'Woodpiles, sheds and rocks across the southern USA',
     eats: 'Beetles, crickets and other insects caught in a messy, super-strong web', danger: 3,
@@ -71,7 +71,7 @@ export const SPIDERS = [
     predators: ['blueDauber', 'wren', 'desertCentipede'], signature: { name: 'Widow\'s Bite', icon: '⌛', stat: 'venom', desc: 'Very strong poison that lasts 4 turns.' },
   },
   {
-    id: 'goliath', look: 'goliath', name: 'Goliath Birdeater', sci: 'Theraphosa blondi', rank: 8, stars: 17, cost: 280,
+    id: 'goliath', look: 'goliath', name: 'Goliath Birdeater', sci: 'Theraphosa blondi', rank: 8,
     base: { hp: 100, bite: 70, venom: 24, armor: 62, speed: 26, silk: 14, stealth: 22 },
     size: 'Heaviest spider in the world: legs up to 30 cm across, as big as a dinner plate', home: 'Rainforests of northern South America',
     eats: 'Insects, worms, frogs and sometimes mice. Despite its name it rarely eats birds.', danger: 1,
@@ -79,7 +79,7 @@ export const SPIDERS = [
     predators: ['tarantulaHawk', 'amazonCentipede', 'caneToad'], signature: { name: 'Itchy Hairs', icon: '🌫️', stat: 'armor', desc: 'Flicks hairs: the enemy misses a lot for 3 turns.' },
   },
   {
-    id: 'wandering', look: 'wandering', name: 'Brazilian Wandering Spider', sci: 'Phoneutria nigriventer', rank: 9, stars: 22, cost: 360,
+    id: 'wandering', look: 'wandering', name: 'Brazilian Wandering Spider', sci: 'Phoneutria nigriventer', rank: 9,
     base: { hp: 72, bite: 54, venom: 92, armor: 36, speed: 62, silk: 10, stealth: 38 },
     size: 'Body up to 5 cm, legs up to 15 cm across', home: 'Forests of Brazil and nearby countries',
     eats: 'Insects, other spiders, lizards and frogs. It wanders the forest floor at night instead of building a web.', danger: 3,
@@ -87,7 +87,7 @@ export const SPIDERS = [
     predators: ['tarantulaHawk', 'caneToad', 'amazonCentipede'], signature: { name: 'Warning Stance', icon: '⚠️', stat: 'venom', desc: 'Raises its legs: blocks the next hit and strikes back with venom.' },
   },
   {
-    id: 'funnel', look: 'funnel', name: 'Sydney Funnel-Web', sci: 'Atrax robustus', rank: 10, stars: 27, cost: 450,
+    id: 'funnel', look: 'funnel', name: 'Sydney Funnel-Web', sci: 'Atrax robustus', rank: 10,
     base: { hp: 82, bite: 66, venom: 100, armor: 54, speed: 46, silk: 36, stealth: 36 },
     size: 'Body up to 5 cm', home: 'Under logs and rocks around Sydney, Australia',
     eats: 'Beetles, snails, cockroaches and small lizards', danger: 3,
@@ -160,14 +160,17 @@ export const SPIDERS = [
   },
 ];
 
-// Ranked weakest to strongest. Stars = topic stars needed to unlock (30 max); cost = silk to adopt.
+// Ranked weakest to strongest, in the order of the Spider Kingdom regions (Backyard, Desert, Forest floor,
+// Jungle caves, Amazon, Outback). Flies = right answers needed to unlock in the classic game; cost = silk to adopt.
 const ORDER = [
-  ['zebra'], ['orb'], ['crab'],
-  ['peacock', 1, 40], ['wolf', 3, 60], ['rose', 4, 70], ['redknee', 5, 80], ['golden', 7, 100], ['greenbottle', 9, 120],
-  ['recluse', 11, 150], ['huntsman', 13, 180], ['salmon', 15, 220], ['bigboy', 16, 240], ['widow', 17, 260], ['goliath', 19, 300],
-  ['gooty', 22, 360], ['wandering', 25, 420], ['funnel', 28, 500],
+  ['zebra'], ['orb'], ['crab'], ['peacock', 12, 40], ['wolf', 36, 60],
+  ['rose', 50, 70], ['redknee', 64, 80], ['greenbottle', 84, 110],
+  ['golden', 105, 120], ['recluse', 130, 150], ['widow', 155, 180],
+  ['huntsman', 180, 210], ['gooty', 205, 250],
+  ['salmon', 230, 280], ['bigboy', 255, 300], ['goliath', 280, 330], ['wandering', 305, 400],
+  ['funnel', 340, 500],
 ];
-ORDER.forEach(([id, stars, cost], i) => { const sp = SPIDERS.find((x) => x.id === id); sp.rank = i + 1; if (stars) { sp.stars = stars; sp.cost = cost; } });
+ORDER.forEach(([id, flies, cost], i) => { const sp = SPIDERS.find((x) => x.id === id); sp.rank = i + 1; if (flies) { sp.flies = flies; sp.cost = cost; } });
 SPIDERS.sort((a, b) => a.rank - b.rank);
 
 // Battle types, from how each spider really hunts. Trap beats Speed, Speed beats Tank, Tank beats Trap.

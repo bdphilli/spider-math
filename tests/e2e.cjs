@@ -11,7 +11,7 @@ const shots = process.argv[3] || null;
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/fonts\.g/.test(m.text()) && errors.push(m.text()));
-  const shot = async (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
+  const shot = async (n) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/${n}.png` }); } };
   const closeModals = () => page.evaluate(() => document.querySelectorAll('.modal-bg [data-close]').forEach((b) => b.click()));
   const seen = new Set();
 
@@ -73,7 +73,7 @@ const shots = process.argv[3] || null;
           if (tid === 'frac' || tid === 'money') await shot(`02-hint-${tid}`);
           await answer(false);
           try { await page.waitForSelector('.steps-msg', { timeout: 5000 }); } catch (e) {
-            await page.screenshot({ path: 'e2e-fail.png' });
+            await page.screenshot({ path: 'e2e-fail.png' }); console.log('page errors:', errors);
             throw new Error(`${tid}: no worked steps after 2 misses (${JSON.stringify(await page.evaluate(() => ({ type: window.__sm.q.type, a: window.__sm.q.answer })))})`);
           }
         }
@@ -123,6 +123,68 @@ const shots = process.argv[3] || null;
   await page.waitForSelector('.modal-bg');
   await shot('10-battle-end');
   console.log('battle result:', await page.evaluate(() => window.__sm.battle.result));
+
+  // Spider Kingdom map: a finished fly hunt clears itself, treasure finds a spider, team of 3 fights a boss
+  await page.goto(base); await page.waitForSelector('.spider-card');
+  await page.click('[data-go="den"]');
+  for (const id of ['orb', 'crab']) { await page.click(`.adopt[data-id="${id}"]`); await page.click('.modal-bg [data-close]'); }
+  const save = (fn) => page.evaluate(fn);
+  await save(() => { const S = window.__sm.S; S.settings.unlockAll = false; S.kingdom = { ...S.kingdom, done: 0, mark: S.totalCorrect - 99 }; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
+  await page.goto(base); await page.waitForSelector('#map-card');
+  await shot('13-home-map');
+  if ((await page.evaluate(() => window.__sm.S.kingdom.done)) !== 1) throw new Error('finished fly hunt did not clear');
+  await save(() => { const S = window.__sm.S; S.kingdom.done = 2; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
+  await page.goto(base); await page.click('#map-card'); await page.waitForSelector('.kmap');
+  await shot('14-map');
+  await page.click('.stop.current'); await page.waitForSelector('#s-open'); await shot('15-treasure');
+  await page.click('#s-open'); await page.waitForSelector('.found'); await shot('16-treasure-open');
+  if (!(await page.evaluate(() => window.__sm.S.kingdom.found.includes('peacock')))) throw new Error('treasure did not find the peacock spider');
+  await save(async () => { const m = await import('./js/spiders.js'); const S = window.__sm.S; S.tickets = 3; S.kingdom.done = 4; S.spiders.forEach((s) => { s.level = 4; s.xp = 0; s.resting = false; s.hp = m.maxHP(s); }); localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
+  await page.goto(base); await page.click('#map-card'); await page.waitForSelector('.kmap');
+  await page.click('#team-edit');
+  for (let k = 0; k < 4 && (await page.$$eval('.pick-card.sel', (x) => x.length)) < 3; k++) await page.click('.pick-card:not(.sel)');
+  await shot('17-team-pick');
+  await page.click('#pick-done');
+  await page.waitForSelector('.kmap');
+  await page.click('.stop.current'); await page.waitForSelector('#s-fight'); await shot('18-boss-sheet');
+  await page.evaluate(() => { window.__fast = true; });
+  await page.click('#s-fight');
+  await page.waitForSelector('.lineup');
+  await page.waitForSelector('#dg-go'); await shot('19-team-guide');
+  await page.click('#dg-go');
+  await page.waitForSelector('.modal-bg', { state: 'detached' });
+  await page.waitForSelector('.move:not([disabled])');
+  await shot('20-boss-battle');
+  const meBox = await page.$eval('#me-art', (el) => { const r = el.getBoundingClientRect(); return [r.left, r.right, r.width]; });
+  if (meBox[0] < 0 || meBox[1] > 390 || meBox[2] < 60) throw new Error(`player spider off-screen in battle: ${meBox}`);
+  await page.click('#swap-btn');
+  await page.waitForSelector('.swap-card');
+  await page.click('.swap-card');
+  let swaps = 0;
+  for (let r = 0; r < 200; r++) {
+    if (await page.$('.levelup')) break;
+    const sc = await page.$('.swap-card');
+    try {
+      if (sc) { await sc.click({ timeout: 2000 }); swaps++; continue; }
+      const mv = await page.$('.move[data-m="bite"]:not([disabled])');
+      if (mv) { await mv.click({ timeout: 2000 }); const again = await page.$('.move[data-m="bite"].sel:not([disabled])'); if (again) await again.click({ timeout: 2000 }); }
+    } catch (e) { /* the screen re-rendered mid-click; try again */ }
+    await page.waitForTimeout(30);
+  }
+  await page.waitForSelector('.levelup');
+  await shot('21-boss-end');
+  const after = await page.evaluate(() => [window.__sm.battle.result, JSON.stringify(window.__sm.S.kingdom)]);
+  console.log('boss result:', after, 'forced swaps:', swaps);
+  if (after[0] === 'win' && !after[1].includes('"done":5')) throw new Error('boss win did not open the Desert');
+  if (after[0] === 'lose' && !after[1].includes('"losses":1')) throw new Error('boss loss did not tire the predators');
+  await page.goto(base); await page.click('#map-card'); await page.waitForSelector('.kmap'); await shot('22-map-after');
+
+  // Classic switch hides the map, and the Den unlocks by flies caught
+  await page.evaluate(() => { const S = window.__sm.S; S.settings.classic = true; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
+  await page.goto(base); await page.waitForSelector('.spider-card');
+  if (await page.$('#map-card')) throw new Error('Map card shown in classic mode');
+  await page.click('[data-go="den"]'); await shot('23-classic-den');
+  await page.evaluate(() => { const S = window.__sm.S; S.settings.classic = false; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
 
   // Bonus round
   await page.goto(base); await page.waitForSelector('.spider-card');

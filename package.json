@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8080 --directory www",
-    "test": "node tests/generators.test.mjs && node tests/battle.test.mjs",
+    "test": "node tests/generators.test.mjs && node tests/battle.test.mjs && node tests/kingdom.test.mjs",
     "test:e2e": "node tests/e2e.cjs http://localhost:8080/"
   }
 }

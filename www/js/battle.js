@@ -39,28 +39,81 @@ export function battleMatch(speciesId, predatorId) {
   return { mine, theirs, kind: matchup(mine, theirs) };
 }
 
-export function createBattle(spider, predatorId, rnd = Math.random) {
-  const st = statsAt(spider, spider.level);
+// A predator built to match a reference spider (its stats, health and level).
+// mult makes it stronger or weaker (used by League dens).
+function makeFoe(predatorId, ref, mySpeed, rnd = Math.random, mult = 1) {
+  const st = ref.stats;
   const P = PREDATORS[predatorId];
   const kind = FOE_KINDS[P.type];
-  const m = P.power * (0.96 + rnd() * 0.08);
-  const myMax = maxHP(spider);
-  const match = battleMatch(spider.speciesId, predatorId);
+  const m = P.power * mult * (0.96 + rnd() * 0.08);
   const foe = {
-    name: P.name, predatorId, type: P.type, style: match.theirs, bigName: kind.big,
-    maxHp: Math.round(myMax * m * 1.0), hp: 0,
-    base: hitBase(st) * m * 0.85, armor: Math.min(st.armor, 30 + spider.level * 2) * m * 0.9,
+    name: P.name, predatorId, type: P.type, style: PRED_STYLE[P.type], bigName: kind.big,
+    maxHp: Math.round(ref.maxHp * m), hp: 0,
+    base: hitBase(st) * m * 0.85, armor: Math.min(st.armor, 30 + ref.level * 2) * m * 0.9,
     poison: 0, poisonDmg: 0, trapped: 0, blind: 0, guarding: false,
-    step: Math.floor(rnd() * kind.pattern.length) - 1, level: spider.level,
+    step: Math.floor(rnd() * kind.pattern.length) - 1, level: ref.level,
     speed: Math.round(st.speed * kind.speed * (0.9 + rnd() * 0.2)),
   };
   foe.hp = foe.maxHp;
-  const moves = movesFor(spider).map((mv) => ({ ...mv, left: mv.uses, locked: spider.level < mv.lvl }));
-  return {
-    spiderId: spider.id,
-    me: { name: displayName(spider), speciesId: spider.speciesId, style: match.mine, stats: st, maxHp: myMax, hp: spider.hp, shield: false, shieldRest: false, hidden: false, stance: false, stunned: 0, poison: 0, poisonDmg: 0 },
-    foe, moves, match: match.kind, round: 0, phase: foe.speed > st.speed ? 'foe' : 'me', foeFirst: foe.speed > st.speed, over: false, result: null,
-  };
+  return foe;
+}
+
+// The fighting state for one spider (fresh effects each time it comes in).
+function makeMe(spider, hp) {
+  const st = statsAt(spider, spider.level);
+  return { name: displayName(spider), speciesId: spider.speciesId, style: SPIDER_BY_ID[spider.speciesId].style, level: spider.level, stats: st, maxHp: maxHP(spider), hp, shield: false, shieldRest: false, hidden: false, stance: false, stunned: 0, poison: 0, poisonDmg: 0 };
+}
+const freshMoves = (spider) => movesFor(spider).map((mv) => ({ ...mv, left: mv.uses, locked: spider.level < mv.lvl }));
+const matchKind = (b) => matchup(b.me.style, b.foe.style);
+
+export function createBattle(spider, predatorId, rnd = Math.random) {
+  const me = makeMe(spider, spider.hp);
+  const foe = makeFoe(predatorId, { stats: me.stats, maxHp: me.maxHp, level: spider.level }, me.stats.speed, rnd);
+  const b = { spiderId: spider.id, me, foe, moves: freshMoves(spider), round: 0, over: false, result: null };
+  b.match = matchKind(b);
+  b.foeFirst = foe.speed > me.stats.speed;
+  b.phase = b.foeFirst ? 'foe' : 'me';
+  return b;
+}
+
+// League den battle: up to 3 of your spiders against a line of predators, one at a time.
+// The predators are built from your team's average, times mult. Swapping in a spider uses your turn;
+// when a spider is worn out you pick the next one for free.
+export function createTeamBattle(spiders, predatorIds, mult = 1, rnd = Math.random) {
+  const team = spiders.map((s) => ({ spiderId: s.id, spider: s, hp: s.hp, moves: freshMoves(s), out: s.hp <= 0 }));
+  const live = spiders.filter((s) => s.hp > 0);
+  const avg = (f) => live.reduce((a, s) => a + f(s), 0) / live.length;
+  const keys = Object.keys(statsAt(live[0], live[0].level));
+  const stats = Object.fromEntries(keys.map((k) => [k, avg((s) => statsAt(s, s.level)[k])]));
+  const ref = { stats, maxHp: Math.round(avg((s) => maxHP(s))), level: Math.round(avg((s) => s.level)) };
+  const foes = predatorIds.map((p) => makeFoe(p, ref, 0, rnd, mult));
+  const first = team.findIndex((t) => !t.out);
+  const b = { team, active: first, foes, foeIndex: 0, foe: foes[0], me: makeMe(team[first].spider, team[first].hp), moves: team[first].moves, round: 0, over: false, result: null, needSwap: false, spiderId: team[first].spiderId };
+  b.match = matchKind(b);
+  b.foeFirst = b.foe.speed > b.me.stats.speed;
+  b.phase = b.foeFirst ? 'foe' : 'me';
+  return b;
+}
+
+// Which team members can come in now.
+export const benchOf = (b) => (b.team || []).map((t, i) => ({ ...t, i, hp: i === b.active ? b.me.hp : t.hp })).filter((t) => t.i !== b.active && !t.out && t.hp > 0);
+
+// Bring in another spider. free = after one was worn out (does not use your turn).
+export function swapIn(b, idx) {
+  if (!b.team || b.over || b.phase !== 'me') return [];
+  const t = b.team[idx];
+  if (!t || idx === b.active || t.out || t.hp <= 0) return [];
+  const free = b.needSwap;
+  const old = b.team[b.active];
+  old.hp = b.me.hp;
+  b.active = idx; b.spiderId = t.spiderId;
+  b.me = makeMe(t.spider, t.hp);
+  b.moves = t.moves;
+  b.match = matchKind(b);
+  b.needSwap = false;
+  const ev = [snap(b, { who: 'me', text: free ? `Go, ${b.me.name}!` : `${old.spider ? displayName(old.spider) : 'Your spider'} steps back. Go, ${b.me.name}!`, anim: 'swapin' })];
+  if (!free) { b.round += 1; b.phase = 'foe'; }
+  return ev;
 }
 
 // What a kid can know about the predator: its habit and about how hard it hits.
@@ -252,15 +305,40 @@ function endOfRound(b) {
 
 function checkOver(b, ev) {
   if (b.over) return true;
-  if (b.foe.hp <= 0) { b.over = true; b.result = 'win'; ev.push(snap(b, { who: 'me', text: `${b.foe.name} runs away! You win!`, anim: 'win' })); return true; }
-  if (b.me.hp <= 0) { b.over = true; b.result = 'lose'; ev.push(snap(b, { who: 'foe', text: `${b.me.name} is worn out and needs to rest.`, anim: 'lose' })); return true; }
+  if (b.foe.hp <= 0) {
+    if (b.foes && b.foeIndex < b.foes.length - 1) {
+      const gone = b.foe.name;
+      b.foeIndex += 1; b.foe = b.foes[b.foeIndex]; b.match = matchKind(b);
+      b.me.shieldRest = false;
+      ev.push(snap(b, { who: 'me', text: `${gone} runs away! Next up: ${b.foe.name}!`, anim: 'nextfoe' }));
+      b.phase = 'me';
+      return true;
+    }
+    b.over = true; b.result = 'win'; ev.push(snap(b, { who: 'me', text: b.foes ? `${b.foe.name} runs away! You beat the whole den!` : `${b.foe.name} runs away! You win!`, anim: 'win' })); return true;
+  }
+  if (b.me.hp <= 0) {
+    if (b.team) {
+      const t = b.team[b.active]; t.hp = 0; t.out = true;
+      if (benchOf(b).length) {
+        b.needSwap = true; b.phase = 'me';
+        ev.push(snap(b, { who: 'foe', text: `${b.me.name} is worn out! Choose your next spider.`, anim: 'faint' }));
+        return true;
+      }
+    }
+    b.over = true; b.result = 'lose'; ev.push(snap(b, { who: 'foe', text: b.team ? `${b.me.name} is worn out. Your whole team needs to rest.` : `${b.me.name} is worn out and needs to rest.`, anim: 'lose' })); return true;
+  }
   return false;
+}
+
+// Health of every team member right now (for saving after a den battle).
+export function teamHp(b) {
+  return b.team.map((t, i) => ({ spiderId: t.spiderId, hp: Math.max(0, i === b.active ? b.me.hp : t.hp) }));
 }
 
 // Battles are strictly turn by turn: the player moves, then the predator.
 // If the spider is paralyzed, call playerTurn with any move: the turn is skipped.
 export function playerTurn(b, moveId) {
-  if (b.over || b.phase !== 'me') return [];
+  if (b.over || b.phase !== 'me' || b.needSwap) return [];
   b.round += 1;
   if (b.me.stunned > 0) {
     b.me.stunned -= 1;

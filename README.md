@@ -8,10 +8,11 @@ Version 1 is a static web app for testing on a phone. It is ready to wrap for iP
 
 - **Pick a starter**: Zebra Jumping Spider, Cross Orb Weaver or Goldenrod Crab Spider (all harmless).
 - **Hunt for Flies** (math): 8-question rounds in any of 10 topics, or a Mixed Hunt. Each right answer gives 🕸️ silk, XP for the active spider, and heals it 15%. Every 5 right answers earns a battle (up to 3 saved).
-- **Spider Den**: 18 real spiders ranked weakest to strongest, including 7 tarantulas (Chilean Rose, Mexican Red-Knee, Greenbottle Blue, Brazilian Salmon Pink, Newcastle Big Boy, Goliath Birdeater, Gooty Sapphire). Topic ⭐ stars unlock each one, then silk adopts it. Each has a fact card (size, home, food, danger to people, cool fact, real enemies).
+- **Spider Den**: 18 real spiders ranked weakest to strongest, including 7 tarantulas (Chilean Rose, Mexican Red-Knee, Greenbottle Blue, Brazilian Salmon Pink, Newcastle Big Boy, Goliath Birdeater, Gooty Sapphire). On the map you find each one in its home region (in the classic game, enough right answers unlock it), then silk adopts it. Nothing unlocks by topic stars, so a missing math skill never blocks progress. Each has a fact card (size, home, food, danger to people, cool fact, real enemies).
 - **Battles**: fight the spider's real predators, turn by turn; the faster animal goes first. The predator's next move is hidden, but each kind has habits it follows most of the time (shown on its card), so you make smart guesses. Every move shows about how much damage it does, and the predator's tag shows how hard it hits. 🛡️ Shield halves the next hit and stops stings and venom (not twice in a row), 🕸️ Web Wrap (Lv 3) makes it lose its move, 🧪 Venom Bite (Lv 5) poisons through a guard, and each species has a signature move (Lv 8). Badges show active effects with turn counts. Type triangle from real hunting styles: 🕸️ Trapper beats ⚡ Speedster beats 🛡️ Tank beats 🕸️ Trapper. A short guide shows before the first battle. A spider that loses rests until math answers heal it.
+- **Spider Kingdom map** (the long-term goal): a trail through 6 real spider habitats, weakest to strongest: Backyard, Desert, Forest Floor, Jungle Caves, Amazon Rainforest and the Outback. Each region has 5 stops (fly hunt, local predator battle, treasure, fly hunt, boss) and its native spiders are found there. A team of up to 3 spiders travels together; a boss sends one predator per spider you bring, one after another, and 🔄 Swap brings in a better type. Every gate runs on effort only: fly hunts count right answers at any level and in any topic, battles use battle tickets earned by right answers, and each lost battle makes that stop's predators 8% weaker (down to 60%). Beating the Outback makes you Spider King and starts a tougher round 2. Optional painted backgrounds go in `REGION_ART` in `www/js/kingdom.js`.
 - **Bonus Round**: optional 60-second quick facts.
-- **Grown-ups** (press and hold 3 s): totals, per-topic level, stars and accuracy, weak spots, common mistakes, recent rounds, starting level, unlock-all, test silk, export and reset.
+- **Grown-ups** (press and hold 3 s): a **Classic game** switch that turns the map off and restores the original home screen and single-spider play, totals, per-topic level, stars and accuracy, weak spots, common mistakes, recent rounds, starting level, unlock-all, test silk, export and reset.
 
 ## Math
 
@@ -27,7 +28,7 @@ Health, Bite, Venom, Armor, Speed, Silk, Stealth. Base values come from the real
 
 ```sh
 npm start            # serves www/ at http://localhost:8080
-npm test             # fuzz-tests every question generator (92,000 questions) and simulates battles for balance
+npm test             # fuzz-tests every question generator (92,000 questions) and simulates battles and map battles for balance (fails if any stop could block a player)
 npm run test:e2e     # Playwright phone walkthrough (server must be running)
 ```
 
@@ -37,7 +38,9 @@ No build step: `www/` is the whole app (plain HTML, CSS and JavaScript modules).
 
 - `www/js/math.js`: topics, question generators, answer checks, adaptive levels, stars
 - `www/js/spiders.js`: spider roster, predators, stats, leveling, healing, moves
-- `www/js/battle.js`: battle engine (pure logic)
+- `www/js/battle.js`: battle engine (pure logic), including team den battles and swapping
+- `www/js/kingdom.js`: map regions, stops, predator strength and prizes
+- `www/js/mapart.js`: drawn map scenery
 - `www/js/art.js`: illustrated SVG spiders (top-down, true colors and markings) and predators
 - `www/js/visuals.js`: clocks, rulers, coins, blocks, fraction pictures
 - `www/js/main.js`: screens and game flow
