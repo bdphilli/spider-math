@@ -547,6 +547,8 @@ function photoFrame(id, size, anim, cls, kind, fallback, opts = {}) {
 
 export function spiderSVG(lookId, opts = {}) {
   const svg = drawSpider(lookId, opts);
+  // Undiscovered spiders: a dark shape made from the real cut-out photo.
+  if (opts.silhouette && PHOTOS[lookId] && PHOTOS[lookId].cut) return photoFrame(lookId, opts.size || 200, '', `sil ${opts.cls || ''}`, 'spider', svg, { cut: true });
   if (opts.silhouette || opts.drawn) return svg;
   return photoFrame(lookId, opts.size || 200, opts.anim || '', opts.cls || '', 'spider', svg, opts);
 }
