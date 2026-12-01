@@ -192,7 +192,7 @@ table.io th { background: #efe8d6; }
 .keypad button:active { transform: translateY(2px); box-shadow: none; }
 .keypad button.alt { background: #efe8d6; }
 .keypad button.go { background: var(--green); color: #fff; border-color: var(--green-d); }
-.numline { touch-action: none; background: #fff; border: 2px solid var(--line); border-radius: 14px; }
+.numline { display: block; touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; background: #fff; border: 2px solid var(--line); border-radius: 14px; }
 .bl-vis { min-height: 70px; display: flex; justify-content: center; align-items: center; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 6px; }
 .bl-ctrls { display: flex; gap: 8px; justify-content: center; }
 .bl { flex: 1; background: #fff; border-radius: 14px; padding: 6px; text-align: center; border: 2px solid var(--line); }
