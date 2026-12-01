@@ -11,7 +11,7 @@ const shots = process.argv[3] || null;
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/fonts\.g/.test(m.text()) && errors.push(m.text()));
-  const shot = async (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
+  const shot = async (n) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/${n}.png` }); } };
   const closeModals = () => page.evaluate(() => document.querySelectorAll('.modal-bg [data-close]').forEach((b) => b.click()));
   const seen = new Set();
 
@@ -124,33 +124,39 @@ const shots = process.argv[3] || null;
   await shot('10-battle-end');
   console.log('battle result:', await page.evaluate(() => window.__sm.battle.result));
 
-  // Spider League: build a team of 3, fight a 3-predator den with a swap
+  // Spider Kingdom map: a finished fly hunt clears itself, treasure finds a spider, team of 3 fights a boss
   await page.goto(base); await page.waitForSelector('.spider-card');
   await page.click('[data-go="den"]');
   for (const id of ['orb', 'crab']) { await page.click(`.adopt[data-id="${id}"]`); await page.click('.modal-bg [data-close]'); }
-  await page.evaluate(async () => { const m = await import('./js/spiders.js'); const S = window.__sm.S; S.tickets = 3; S.league = { ...(S.league || {}), cleared: 2 }; S.spiders.forEach((s) => { s.level = 5; s.xp = 0; s.resting = false; s.hp = m.maxHP(s); }); localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
-  await page.goto(base); await page.waitForSelector('#league-card');
-  await shot('13-home-league');
-  await page.click('#league-card');
-  await page.waitForSelector('.screen.league');
+  const save = (fn) => page.evaluate(fn);
+  await save(() => { const S = window.__sm.S; S.settings.unlockAll = false; S.kingdom = { ...S.kingdom, done: 0, mark: S.totalCorrect - 99 }; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
+  await page.goto(base); await page.waitForSelector('#map-card');
+  await shot('13-home-map');
+  if ((await page.evaluate(() => window.__sm.S.kingdom.done)) !== 1) throw new Error('finished fly hunt did not clear');
+  await save(() => { const S = window.__sm.S; S.kingdom.done = 2; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
+  await page.goto(base); await page.click('#map-card'); await page.waitForSelector('.kmap');
+  await shot('14-map');
+  await page.click('.stop.current'); await page.waitForSelector('#s-open'); await shot('15-treasure');
+  await page.click('#s-open'); await page.waitForSelector('.found'); await shot('16-treasure-open');
+  if (!(await page.evaluate(() => window.__sm.S.kingdom.found.includes('peacock')))) throw new Error('treasure did not find the peacock spider');
+  await save(async () => { const m = await import('./js/spiders.js'); const S = window.__sm.S; S.tickets = 3; S.kingdom.done = 4; S.spiders.forEach((s) => { s.level = 4; s.xp = 0; s.resting = false; s.hp = m.maxHP(s); }); localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
+  await page.goto(base); await page.click('#map-card'); await page.waitForSelector('.kmap');
   await page.click('#team-edit');
   for (let k = 0; k < 4 && (await page.$$eval('.pick-card.sel', (x) => x.length)) < 3; k++) await page.click('.pick-card:not(.sel)');
-  await shot('14-team-pick');
+  await shot('17-team-pick');
   await page.click('#pick-done');
-  await page.waitForSelector('.den-next');
-  await shot('15-league');
+  await page.waitForSelector('.kmap');
+  await page.click('.stop.current'); await page.waitForSelector('#s-fight'); await shot('18-boss-sheet');
   await page.evaluate(() => { window.__fast = true; });
-  await page.click('#den-go');
+  await page.click('#s-fight');
   await page.waitForSelector('.lineup');
-  await page.waitForSelector('#dg-go'); await shot('16-den-guide');
+  await page.waitForSelector('#dg-go'); await shot('19-team-guide');
   await page.click('#dg-go');
   await page.waitForSelector('.modal-bg', { state: 'detached' });
   await page.waitForSelector('.move:not([disabled])');
-  await shot('17-den-battle');
-  // one voluntary swap
+  await shot('20-boss-battle');
   await page.click('#swap-btn');
   await page.waitForSelector('.swap-card');
-  await shot('18-swap');
   await page.click('.swap-card');
   let swaps = 0;
   for (let r = 0; r < 200; r++) {
@@ -163,18 +169,19 @@ const shots = process.argv[3] || null;
     } catch (e) { /* the screen re-rendered mid-click; try again */ }
     await page.waitForTimeout(30);
   }
-  if (!(await page.$('.levelup'))) {
-    await page.screenshot({ path: 'e2e-fail.png' }); console.log('page errors:', errors);
-    console.log(await page.evaluate(() => { const b = window.__sm.battle; return JSON.stringify({ phase: b.phase, over: b.over, needSwap: b.needSwap, foeIndex: b.foeIndex, active: b.active, meHp: b.me.hp, team: b.team.map((t) => [t.hp, t.out]), modal: !!document.querySelector('.modal-bg'), msg: document.querySelector('#msg') && document.querySelector('#msg').textContent }); }));
-  }
   await page.waitForSelector('.levelup');
-  await shot('19-den-end');
-  console.log('den result:', await page.evaluate(() => [window.__sm.battle.result, window.__sm.battle.foeIndex, JSON.stringify(window.__sm.S.league)]), 'forced swaps:', swaps);
+  await shot('21-boss-end');
+  const after = await page.evaluate(() => [window.__sm.battle.result, JSON.stringify(window.__sm.S.kingdom)]);
+  console.log('boss result:', after, 'forced swaps:', swaps);
+  if (after[0] === 'win' && !after[1].includes('"done":5')) throw new Error('boss win did not open the Desert');
+  if (after[0] === 'lose' && !after[1].includes('"losses":1')) throw new Error('boss loss did not tire the predators');
+  await page.goto(base); await page.click('#map-card'); await page.waitForSelector('.kmap'); await shot('22-map-after');
 
-  // Classic switch hides the League
+  // Classic switch hides the map, and the Den unlocks by flies caught
   await page.evaluate(() => { const S = window.__sm.S; S.settings.classic = true; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
   await page.goto(base); await page.waitForSelector('.spider-card');
-  if (await page.$('#league-card')) throw new Error('League card shown in classic mode');
+  if (await page.$('#map-card')) throw new Error('Map card shown in classic mode');
+  await page.click('[data-go="den"]'); await shot('23-classic-den');
   await page.evaluate(() => { const S = window.__sm.S; S.settings.classic = false; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
 
   // Bonus round

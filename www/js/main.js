@@ -3,7 +3,8 @@ import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt
 import { spiderSVG, predatorSVG } from './art.js';
 import { PHOTOS, photoCredit } from './photos.js';
 import { createBattle, createTeamBattle, swapIn, benchOf, teamHp, playerTurn, foeTurn, run as runAway, winReward, battleMatch, foeInfo, estimate, effects, MATCH, FOE_KINDS } from './battle.js';
-import { DENS, BADGES, TEAM_MAX, defaultLeague, nextDen, foesFor, denPower, recLevel, denReward } from './league.js';
+import { REGIONS, REGION_ART, REGION_OF, TEAM_MAX, TOTAL_STOPS, STOPS_PER_REGION, defaultKingdom, stopAt, foesFor, stopPower, recLevel, stopReward, huntProgress } from './kingdom.js';
+import { regionScene, STOP_POS } from './mapart.js';
 import { load, save, reset } from './storage.js';
 import { sfx, speak, configure, stopSpeaking, canSpeak } from './audio.js';
 import { coinSVG, COINS, blocksSVG } from './visuals.js';
@@ -28,15 +29,19 @@ const persist = () => save(S);
 const active = () => S.spiders.find((s) => s.id === S.activeId) || S.spiders[0];
 const $ = (sel, root = app) => root.querySelector(sel);
 const $$ = (sel, root = app) => [...root.querySelectorAll(sel)];
-// League mode is the default. Grown-ups can switch back to the classic game (no League) any time.
-const leagueOn = () => !S.settings.classic;
-function L() {
-  if (!S.league) S.league = defaultLeague();
-  for (const [k, v] of Object.entries(defaultLeague())) if (!(k in S.league)) S.league[k] = v;
-  return S.league;
+// The Spider Kingdom map is the default. Grown-ups can switch back to the classic game (no map) any time.
+const mapOn = () => !S.settings.classic;
+function K() {
+  if (!S.kingdom) {
+    S.kingdom = defaultKingdom();
+    S.kingdom.mark = S.totalCorrect;
+    if (S.league && S.league.team) S.kingdom.team = [...S.league.team]; // keep a team picked in the League test build
+  }
+  for (const [k, v] of Object.entries(defaultKingdom())) if (!(k in S.kingdom)) S.kingdom[k] = Array.isArray(v) ? [...v] : v;
+  return S.kingdom;
 }
 function teamSpiders() {
-  const lg = L();
+  const lg = K();
   lg.team = lg.team.filter((id, i, a) => a.indexOf(id) === i && S.spiders.some((s) => s.id === id)).slice(0, TEAM_MAX);
   if (!lg.team.length && S.spiders.length) lg.team = [(S.spiders.find((s) => s.id === S.activeId) || S.spiders[0]).id];
   return lg.team.map((id) => S.spiders.find((s) => s.id === id));
@@ -44,6 +49,10 @@ function teamSpiders() {
 const avgLevel = (list) => Math.max(1, Math.round(list.reduce((a, s) => a + s.level, 0) / Math.max(1, list.length)));
 const totalStars = () => TOPICS.reduce((a, t) => a + starsFor(S.topics[t.id]), 0);
 const owns = (id) => S.spiders.some((s) => s.speciesId === id);
+// Spiders unlock by effort only: on the map you find them in their home region; in the classic game
+// they unlock after enough right answers (flies caught), at any level.
+const isUnlocked = (sp) => sp.starter || S.settings.unlockAll || (mapOn() ? K().found.includes(sp.id) : S.totalCorrect >= sp.flies);
+const lockText = (sp) => (mapOn() ? `Found in the ${REGION_OF[sp.id].name}` : `Catch 🪰 ${sp.flies} flies`);
 
 // ---------- shell ----------
 
@@ -151,7 +160,7 @@ function go(screen, arg) {
   if (cleanup) { cleanup(); cleanup = null; }
   document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
   window.scrollTo(0, 0);
-  const screens = { welcome, home, topics, practice, den, hunt: battleSelect, battle, bonus, parent, league, denBattle };
+  const screens = { welcome, home, topics, practice, den, hunt: battleSelect, battle, bonus, parent, map: kingdomMap, league: kingdomMap, stopBattle };
   (screens[screen] || home)(arg);
   if (!nudged && Date.now() - sessionStart > SESSION_NUDGE_MIN * 60000) {
     nudged = true;
@@ -199,6 +208,7 @@ function welcome() {
 
 function home() {
   if (!S.spiders.length) return go('welcome');
+  if (mapOn()) checkTrail();
   const s = active();
   const sp = SPIDER_BY_ID[s.speciesId];
   const m = maxHP(s);
@@ -210,17 +220,17 @@ function home() {
         <div><h2>${esc(displayName(s))}</h2><span class="sub"><i>${sp.sci}</i> · Rank ${sp.rank} of ${SPIDERS.length}</span> ${stylePill(sp.style)}</div>
         <button class="btn small ghost" id="info">ℹ️ Facts</button>
       </div>
-      <div class="stage leafy ${s.resting ? 'resting' : ''}" id="stage">${spiderSVG(sp.look, { size: leagueOn() ? 170 : 230, anim: s.resting ? '' : 'idle' })}${s.resting ? '<div class="zzz">💤</div>' : ''}</div>
+      <div class="stage leafy ${s.resting ? 'resting' : ''}" id="stage">${spiderSVG(sp.look, { size: mapOn() ? 170 : 230, anim: s.resting ? '' : 'idle' })}${s.resting ? '<div class="zzz">💤</div>' : ''}</div>
       ${s.resting ? `<p class="rest-note">💤 Resting. Answer <b>${answersToWake(s)}</b> more question${answersToWake(s) === 1 ? '' : 's'} right to heal it.</p>` : ''}
       ${hpBar(s.hp, m)}
       ${xpBar(s)}
       ${statBars(s)}
     </section>
-    ${leagueOn() ? leagueCard() : ''}
+    ${mapOn() ? kingdomCard() : ''}
     <section class="actions">
       <button class="big-action green" data-go="topics"><span>🪰</span>Hunt for Flies<small>Answer math, earn 🕸️ silk and XP</small></button>
       <button class="big-action red ${canBattle ? '' : 'dim'}" id="battle-btn"><span>⚔️</span>Battle<small>${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready · ${S.ticketProgress}/${TICKET_EVERY} to next</small></button>
-      <button class="big-action brown" data-go="den"><span>🕸️</span>Spider Den<small>${S.spiders.length} of ${SPIDERS.length} spiders · ⭐ ${totalStars()}</small></button>
+      <button class="big-action brown" data-go="den"><span>🕸️</span>Spider Den<small>${S.spiders.length} of ${SPIDERS.length} spiders</small></button>
       <button class="big-action blue" data-go="bonus"><span>⏱️</span>Bonus Round<small>60 seconds. Best: ${S.bonusBest}</small></button>
     </section>
     <button class="parent-link" id="parent">👪 Grown-ups (press and hold)</button>
@@ -234,21 +244,22 @@ function home() {
     sfx('tap'); go('hunt');
   });
   holdToOpen($('#parent'), () => go('parent'));
-  const lc = $('#league-card'); lc && lc.addEventListener('click', () => { sfx('tap'); go('league'); });
+  const kc = $('#map-card'); kc && kc.addEventListener('click', () => { sfx('tap'); go('map'); });
 }
 
-function badgeRow(lg) {
-  const done = lg.cleared;
-  return `<div class="badge-row">${DENS.map((d, i) => `<span class="lbadge ${i < done ? 'won' : i === done ? 'next' : ''} ${d.champion ? 'champ' : ''}" style="--c:${d.color}" title="${d.name}">${d.champion ? '👑' : i + 1}</span>`).join('')}</div>`;
+function stopLabel(st) {
+  if (st.kind === 'hunt') return `Fly hunt (${Math.min(st.flies, huntProgress(K(), S.totalCorrect))}/${st.flies} 🪰)`;
+  if (st.kind === 'treasure') return 'Treasure';
+  return `${st.boss ? 'Boss' : 'Battle'}: ${st.title}`;
 }
 
-function leagueCard() {
-  const lg = L(); const team = teamSpiders(); const den = nextDen(lg);
-  return `<button class="card league-card" id="league-card">
-    <div class="lc-head"><b>🏆 Spider League</b><span>${lg.round > 1 ? `Round ${lg.round} · ` : ''}${Math.min(lg.cleared, BADGES)} of ${BADGES} badges${lg.champion ? ` · 👑 ×${lg.champion}` : ''}</span></div>
-    ${badgeRow(lg)}
+function kingdomCard() {
+  const k = K(); const team = teamSpiders(); const st = stopAt(k.done); const r = st.region;
+  return `<button class="card kingdom-card" id="map-card" style="--c:${r.color}">
+    <div class="lc-head"><b>🗺️ Spider Kingdom</b><span>${k.round > 1 ? `Round ${k.round} · ` : ''}${r.icon} ${r.name} · stop ${st.j + 1} of ${STOPS_PER_REGION}</span></div>
+    <div class="region-dots">${REGIONS.map((x, i) => `<span class="rdot ${i < st.ri ? 'won' : i === st.ri ? 'next' : ''}" title="${x.name}">${x.icon}</span>`).join('<i></i>')}</div>
     <div class="lc-foot"><div class="lc-team">${team.map((t) => `<span class="lc-sp ${t.resting ? 'resting' : ''}">${spiderSVG(SPIDER_BY_ID[t.speciesId].look, { size: 44, drawn: true })}</span>`).join('')}</div>
-    <span class="lc-next">Next: <b>${den.champion ? '👑 Champion' : den.name}</b> ▶</span></div>
+    <span class="lc-next">Next: <b>${st.icon} ${esc(stopLabel(st))}</b> ▶</span></div>
   </button>`;
 }
 
@@ -302,7 +313,7 @@ function topics() {
           <small>${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${TIER_NAMES[st ? st.tier : (S.settings.startTier || 1)]}</small></button>`;
       }).join('')}
     </div>
-    <p class="hint-text">⭐ Stars unlock stronger spiders in the Den. You have <b>${totalStars()}</b>.</p>
+    <p class="hint-text">🪰 Every right answer counts${mapOn() ? ' toward fly hunts on the map' : ' toward new spiders in the Den'}, at any level. Stars show how far you've come in each topic.</p>
   </main>`;
   bindTopBar();
   $$('[data-topic]').forEach((b) => b.addEventListener('click', () => {
@@ -337,7 +348,7 @@ function pickMixTopic() {
 
 function practice(topicId) {
   const s = active();
-  R = { topicId, i: 0, correct: 0, silk: 0, xp: 0, healed: 0, levels: [], tickets: 0, starsBefore: totalStars(), tierMoves: [], q: null, tries: 0 };
+  R = { topicId, i: 0, correct: 0, silk: 0, xp: 0, healed: 0, levels: [], tickets: 0, starsBefore: totalStars(), fliesBefore: S.totalCorrect, tierMoves: [], q: null, tries: 0 };
   nextQuestion();
 }
 
@@ -519,7 +530,7 @@ function submit(value, btn) {
     sfx('correct');
     const s = active();
     fb.innerHTML = `<div class="ok-msg">${pick(['Great job!', 'Correct!', 'You got it!', 'Super!', 'Nailed it!'])} 🎉
-      <div class="gains">+${R.lastSilk} 🕸️ · +${R.lastXP} XP${leagueOn() && teamSpiders().length > 1 ? ' (whole team)' : ''}${R.lastHeal ? ` · ❤️ +${R.lastHeal}` : ''}${R.lastTicket ? ' · ⚔️ Battle earned!' : ''}</div></div>
+      <div class="gains">+${R.lastSilk} 🕸️ · +${R.lastXP} XP${mapOn() && teamSpiders().length > 1 ? ' (whole team)' : ''}${R.lastHeal ? ` · ❤️ +${R.lastHeal}` : ''}${R.lastTicket ? ' · ⚔️ Battle earned!' : ''}</div></div>
       <button class="btn big green" id="next">Next ➜</button>`;
     const mini = $('.mini-sp'); mini && mini.classList.add('hop');
     $('.pr-meters').innerHTML = hpBar(s.hp, maxHP(s), 'small') + xpBar(s);
@@ -571,7 +582,7 @@ function reward(firstTry, tier) {
   bumpSilk(silk);
   const levels = giveXP(s, xp);
   const healed = heal(s, HEAL_FRAC);
-  if (leagueOn()) {
+  if (mapOn()) {
     // The whole League team trains and heals together.
     for (const t of teamSpiders()) {
       if (t === s) continue;
@@ -596,7 +607,8 @@ function results() {
   S.sessions.push({ at: Date.now(), topic: R.topicId, correct: R.correct, of: ROUND_LEN });
   if (S.sessions.length > 60) S.sessions.shift();
   persist();
-  const newly = SPIDERS.filter((sp) => !sp.starter && !owns(sp.id) && sp.stars > R.starsBefore && sp.stars <= starsNow);
+  const newly = mapOn() ? [] : SPIDERS.filter((sp) => !sp.starter && !owns(sp.id) && sp.flies > R.fliesBefore && sp.flies <= S.totalCorrect);
+  const trail = mapOn() ? checkTrail() : null;
   const great = R.correct >= 6;
   if (great) { sfx('win'); confetti(); }
   app.innerHTML = `${topBar('Hunt complete!', 'home')}
@@ -614,11 +626,12 @@ function results() {
         ${starsNow > R.starsBefore ? `<li>🌟 +${starsNow - R.starsBefore} topic star${starsNow - R.starsBefore > 1 ? 's' : ''}!</li>` : ''}
         ${R.tierMoves.filter((m) => m.moved > 0).map((m) => `<li>📈 ${TOPIC_BY_ID[m.topic].name} moved up to ${TIER_NAMES[m.tier]}!</li>`).join('')}
         ${newly.map((sp) => `<li class="unlock">🔓 New spider unlocked in the Den: <b>${sp.name}</b>!</li>`).join('')}
+        ${trail ? `<li class="unlock">🗺️ Fly hunt done! +${trail.silk} 🕸️ silk. Next on the map: <b>${trail.next.icon} ${esc(stopLabel(trail.next))}</b></li>` : mapOn() && stopAt(K().done).kind === 'hunt' ? `<li>🗺️ Map fly hunt: ${esc(stopLabel(stopAt(K().done)))}</li>` : ''}
       </ul>
     </section>
     <div class="row-btns">
       <button class="btn big green" id="again">Hunt again</button>
-      ${S.tickets > 0 && !s.resting ? '<button class="btn big red" data-go="hunt">⚔️ Battle</button>' : ''}
+      ${mapOn() ? '<button class="btn big red" data-go="map">🗺️ Map</button>' : S.tickets > 0 && !s.resting ? '<button class="btn big red" data-go="hunt">⚔️ Battle</button>' : ''}
       <button class="btn big ghost" data-go="home">Home</button>
     </div>
   </main>`;
@@ -629,14 +642,13 @@ function results() {
 // ---------- spider den ----------
 
 function den() {
-  const stars = totalStars();
   app.innerHTML = `${topBar('Spider Den', 'home')}
   <main class="screen den">
-    <p class="hint-text">Ranked from weakest to strongest. Earn ⭐ topic stars to unlock a spider, then adopt it with 🕸️ silk. You have ⭐ <b>${stars}</b>.</p>
+    <p class="hint-text">Ranked from weakest to strongest. ${mapOn() ? 'Find spiders by exploring the 🗺️ map' : `Every right answer brings you closer to the next spider (🪰 <b>${S.totalCorrect}</b> flies caught)`}, then adopt them with 🕸️ silk.</p>
     <div class="den-grid">
       ${SPIDERS.map((sp) => {
         const mine = S.spiders.find((x) => x.speciesId === sp.id);
-        const unlocked = sp.starter || S.settings.unlockAll || stars >= sp.stars;
+        const unlocked = isUnlocked(sp);
         const cost = sp.starter ? 40 : sp.cost;
         const isActive = mine && mine.id === S.activeId;
         return `<div class="den-card ${mine ? 'owned' : unlocked ? 'open' : 'locked'} ${isActive ? 'active' : ''}" data-id="${sp.id}">
@@ -645,7 +657,7 @@ function den() {
           <b>${!mine && !unlocked ? '???' : sp.name}</b>
           ${mine ? `<small>Lv ${mine.level}${mine.resting ? ' · 💤' : ''}${isActive ? ' · Active' : ''}</small>`
             : unlocked ? `<button class="btn small green adopt" data-id="${sp.id}" ${S.silk < cost ? 'disabled' : ''}>Adopt 🕸️ ${cost}</button>`
-              : `<small>🔒 Needs ⭐ ${sp.stars}</small>`}
+              : `<small>🔒 ${lockText(sp)}</small>`}
         </div>`;
       }).join('')}
     </div>
@@ -658,7 +670,7 @@ function den() {
     const sp = SPIDER_BY_ID[c.dataset.id];
     const mine = S.spiders.find((x) => x.speciesId === sp.id);
     if (mine) return spiderSheet(mine);
-    if (c.classList.contains('locked')) return toast(`Earn ⭐ ${sp.stars} topic stars to discover this spider. You have ${stars}.`);
+    if (c.classList.contains('locked')) return toast(mapOn() ? `This spider lives in the ${REGION_OF[sp.id].name}. Explore the map to find it!` : `Catch ${sp.flies - S.totalCorrect} more flies (right answers) to discover this spider.`);
     factCard(sp, false);
   }));
   $$('.adopt').forEach((b) => b.addEventListener('click', () => {
@@ -775,19 +787,20 @@ function battle(predatorId) {
   battleScreen(`A wild ${P.name} appears! ${first}`);
 }
 
-// League den: your team against a line of predators.
-function denBattle() {
-  const lg = L(); const den = nextDen(lg);
+// Map battle: your team against the predators at the current stop.
+function stopBattle() {
+  const k = K(); const stop = stopAt(k.done);
   const team = teamSpiders().filter((t) => !t.resting && t.hp > 0);
-  if (S.tickets <= 0 || !team.length) return go('league');
+  if (stop.kind !== 'battle' && !stop.boss) return go('map');
+  if (S.tickets <= 0 || !team.length) return go('map');
   S.tickets -= 1;
   team.forEach((t) => { t.battles = (t.battles || 0) + 1; });
   persist();
-  const foes = foesFor(den, team.length);
-  B = createTeamBattle(team, foes, denPower(den, avgLevel(team), lg.round, team.length));
-  B.den = den;
+  const foes = foesFor(stop, team.length);
+  B = createTeamBattle(team, foes, stopPower(stop, avgLevel(team), k.round, team.length, k.losses));
+  B.stop = stop;
   const first = B.foeFirst ? `${B.foe.name} is faster and goes first!` : `${B.me.name} is faster and goes first!`;
-  battleScreen(`${den.champion ? '👑 The Champion den!' : `${den.name} den!`} ${foes.length === 1 ? 'One predator' : `${foes.length} predators, one after another`}. ${first}`);
+  battleScreen(`${stop.boss ? `${stop.region.final ? '👑' : '🏰'} Boss: ${stop.title}!` : `A ${B.foe.name} blocks the trail!`} ${foes.length === 1 ? '' : `${foes.length} predators, one after another. `}${first}`);
 }
 
 function battlePanel(who) {
@@ -850,10 +863,10 @@ function battleScreen(intro) {
 }
 
 function denGuide(onDone) {
-  const m = modal(`<div class="guide"><h2>🏆 Den battles</h2>
-    <p>In a den you fight the predators <b>one after another</b>. Your team stays hurt between them, so think ahead!</p>
+  const m = modal(`<div class="guide"><h2>🏰 Team battles</h2>
+    <p>On the map your whole team comes along. At a boss you fight the predators <b>one after another</b>, and your team stays hurt between them, so think ahead!</p>
     <p>🔄 <b>Swap spider</b> brings in a teammate with a better type. Swapping uses your turn.</p>
-    <p>If a spider gets worn out, you pick the next one for free. Beat every predator to win the badge!</p>
+    <p>If a spider gets worn out, you pick the next one for free. Beat every predator to clear the stop. Lost? The predators get tired, so they are weaker next time.</p>
     ${triangleHTML()}</div>
     <button class="btn big green" id="dg-go">Let's go! ⚔️</button>`, { cls: 'tall' });
   m.el.querySelector('#dg-go').addEventListener('click', () => { S.settings.denGuideSeen = true; persist(); m.close(); onDone && onDone(); });
@@ -1071,7 +1084,7 @@ async function afterMine() {
 }
 
 function battleEnd() {
-  if (B.team) return denEnd();
+  if (B.team) return stopEnd();
   const s = S.spiders.find((x) => x.id === B.spiderId);
   s.hp = Math.max(0, B.me.hp);
   let html = '';
@@ -1105,10 +1118,148 @@ function battleEnd() {
   if (levels.length) celebrateLevels(s, levels);
 }
 
-// ---------- spider league ----------
+// ---------- spider kingdom map ----------
 
-function denEnd() {
-  const lg = L(); const den = B.den;
+// Moves the trail forward one stop. Returns the spiders found there.
+function completeStop() {
+  const k = K(); const stop = stopAt(k.done);
+  const finds = (stop.finds || []).filter((id) => !k.found.includes(id));
+  k.found.push(...finds);
+  k.losses = 0;
+  if (stop.region.final && stop.boss) { k.kings += 1; k.round += 1; k.done = 0; } else k.done += 1;
+  k.mark = S.totalCorrect;
+  persist();
+  return finds;
+}
+
+// A fly hunt clears itself once enough right answers are in. Returns what happened, or null.
+function checkTrail() {
+  const k = K(); const stop = stopAt(k.done);
+  if (stop.kind !== 'hunt' || huntProgress(k, S.totalCorrect) < stop.flies) return null;
+  const rw = stopReward(stop, k.round);
+  bumpSilk(rw.silk);
+  completeStop();
+  return { silk: rw.silk, next: stopAt(K().done) };
+}
+
+function foundList(ids) {
+  if (!ids.length) return '';
+  return `<div class="found-list">${ids.map((id) => { const sp = SPIDER_BY_ID[id]; return `<div class="found">${spiderSVG(sp.look, { size: 70 })}<div><b>${sp.name}</b><small>Rank ${sp.rank} · now in your Den to adopt (🕸️ ${sp.cost})</small></div></div>`; }).join('')}</div>`;
+}
+
+function kingdomMap() {
+  if (!mapOn()) return go('home');
+  checkTrail();
+  const k = K(); const team = teamSpiders();
+  const cur = k.done; const curRi = Math.floor(cur / STOPS_PER_REGION);
+  const regionHTML = (r, i) => {
+    const open = i <= curRi; const cleared = i < curRi;
+    const art = REGION_ART[r.id];
+    const stops = STOP_POS.map(([x, y], j) => {
+      const n = i * STOPS_PER_REGION + j; const st = stopAt(n);
+      const state = !open ? 'locked' : n < cur ? 'done' : n === cur ? 'current' : 'next';
+      const label = st.kind === 'hunt' ? (state === 'current' ? `${Math.min(st.flies, huntProgress(k, S.totalCorrect))}/${st.flies} 🪰` : `${st.flies} flies`) : st.boss ? (r.final ? 'Final boss' : 'Boss') : st.kind === 'treasure' ? 'Treasure' : 'Battle';
+      const lead = team[0];
+      return `<button class="stop ${st.boss ? 'boss' : ''} ${state}" style="left:${x}%;top:${(y / 150) * 100}%" data-stop="${n}" aria-label="${esc(st.title)}">${st.icon}<span class="lbl">${esc(label)}</span></button>
+        ${state === 'current' && lead ? `<div class="me" style="left:${x}%;top:${(y / 150) * 100}%">${spiderSVG(SPIDER_BY_ID[lead.speciesId].look, { size: 54, drawn: true })}</div>` : ''}`;
+    }).join('');
+    const nat = r.spiders.map((id) => { const got = k.found.includes(id); return `<button class="nat ${got ? '' : 'unknown'}" data-nat="${i}" aria-label="${got ? SPIDER_BY_ID[id].name : 'Unknown spider'}">${spiderSVG(SPIDER_BY_ID[id].look, { size: 40, drawn: true, silhouette: !got })}</button>`; }).join('');
+    return `<section class="region ${open ? '' : 'locked'}" id="region-${i}" style="--c:${r.color}${art ? `;background-image:url(${art})` : ''}">
+      ${art ? '' : regionScene(r, i)}
+      <div class="rhead"><h2><span>${r.icon} ${r.name}</span><small>${cleared ? '✓ Cleared' : open ? `${cur - i * STOPS_PER_REGION} of ${STOPS_PER_REGION}` : '🔒'}</small></h2><p>${r.habitat}</p>
+        <div class="natives">${nat}</div></div>
+      ${stops}
+      ${open ? '' : `<div class="lockfog"><div><b>🔒 ${r.name}</b>Beat the ${REGIONS[i - 1].name} boss to open this region.</div></div>`}
+    </section>`;
+  };
+  app.innerHTML = `${topBar('Spider Kingdom', 'home')}
+  <main class="screen kingdom">
+    <section class="card team-bar">
+      <button class="tb-team" id="team-edit" aria-label="Change team">${team.map((t) => `<span class="lc-sp ${t.resting ? 'resting' : ''}">${spiderSVG(SPIDER_BY_ID[t.speciesId].look, { size: 42, drawn: true })}<i>Lv ${t.level}</i></span>`).join('')}${team.length < TEAM_MAX ? '<span class="lc-sp add">＋</span>' : ''}</button>
+      <div class="tb-info"><b>${k.round > 1 ? `Round ${k.round}${k.kings ? ` · 👑×${k.kings}` : ''}` : 'Your team'}</b><small>⚔️ ${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready</small></div>
+      <button class="btn small green" id="hunt-go">🪰 Hunt</button>
+    </section>
+    <div class="kmap">${REGIONS.map(regionHTML).join('')}</div>
+  </main>`;
+  bindTopBar();
+  $('#team-edit').addEventListener('click', () => (S.spiders.length > 1 ? teamPicker() : toast('Adopt more spiders in the Den to build a team of 3!')));
+  $('#hunt-go').addEventListener('click', () => { sfx('tap'); go('topics'); });
+  $$('[data-stop]').forEach((b) => b.addEventListener('click', () => { sfx('tap'); stopSheet(Number(b.dataset.stop)); }));
+  $$('[data-nat]').forEach((b) => b.addEventListener('click', () => nativesSheet(Number(b.dataset.nat))));
+  const c = $('.stop.current');
+  if (c) c.scrollIntoView({ block: 'center' });
+}
+
+function nativesSheet(i) {
+  const r = REGIONS[i]; const k = K();
+  modal(`<h2>${r.icon} Spiders of the ${r.name}</h2><p class="sub">${r.habitat}</p>
+    <div class="found-list">${r.spiders.map((id) => { const sp = SPIDER_BY_ID[id]; const got = k.found.includes(id);
+      const where = findHint(id, r);
+      return `<div class="found ${got ? '' : 'unknown'}">${spiderSVG(sp.look, { size: 64, silhouette: !got })}<div><b>${got ? sp.name : '???'}</b><small>Rank ${sp.rank} of ${SPIDERS.length} · ${got ? (owns(id) ? 'in your Den' : sp.starter ? 'a starter spider' : 'ready to adopt in the Den') : where}</small></div></div>`; }).join('')}</div>
+    <button class="btn big ghost" data-close>Close</button>`, { cls: 'tall' });
+}
+function findHint(id, r) {
+  if (r.treasureFind.includes(id)) return `found in this region's 🎁 treasure`;
+  return `found when you beat the ${r.final ? 'final boss' : 'boss'}`;
+}
+
+function stopSheet(n) {
+  const k = K(); const st = stopAt(n); const r = st.region;
+  const state = n < k.done ? 'done' : n === k.done ? 'current' : 'next';
+  const team = teamSpiders();
+  const ready = team.filter((t) => !t.resting && t.hp > 0);
+  let body = ''; let btns = '';
+  if (st.kind === 'hunt') {
+    const got = state === 'current' ? Math.min(st.flies, huntProgress(k, S.totalCorrect)) : state === 'done' ? st.flies : 0;
+    const T = st.topic === 'mix' ? { name: 'Mixed Hunt', icon: '🎲' } : TOPIC_BY_ID[st.topic];
+    body = `<div class="stop-art">🪰</div><p>Catch <b>${st.flies}</b> flies by answering math questions right. <b>Every</b> right answer counts, in any topic and at any level.</p>
+      <div class="fly-meter"><i style="width:${Math.round((got / st.flies) * 100)}%"></i><span>${got} of ${st.flies} 🪰</span></div>
+      <p class="sub">Prize: 🕸️ ${stopReward(st, k.round).silk} silk. Your whole team gets XP and heals as you hunt.</p>`;
+    if (state === 'current') btns = `<button class="btn big green" id="s-topic">${T.icon} Hunt: ${T.name}</button><button class="btn big ghost" id="s-any">Pick any topic</button>`;
+  } else if (st.kind === 'treasure') {
+    body = `<div class="stop-art">🎁</div><p>A hidden stash in the ${r.name}!</p>
+      <p class="sub">Inside: 🕸️ ${stopReward(st, k.round).silk} silk${st.finds.length ? ` and a new spider to discover` : ''}.</p>`;
+    if (state === 'current') btns = '<button class="btn big green" id="s-open">🎁 Open it!</button>';
+  } else {
+    const foes = foesFor(st, Math.max(1, ready.length || team.length));
+    const lvl = avgLevel(ready.length ? ready : team);
+    const rec = recLevel(st, k.round);
+    const rw = stopReward(st, k.round, Math.max(1, ready.length));
+    let block = '';
+    if (!ready.length) block = '💤 Your whole team is resting. Answer math questions to heal them!';
+    else if (S.tickets <= 0) block = `Answer ${TICKET_EVERY - S.ticketProgress} more question${TICKET_EVERY - S.ticketProgress === 1 ? '' : 's'} right to earn a battle!`;
+    body = `<div class="dn-foes">${foes.map((pid) => { const P = PREDATORS[pid]; return `<div class="dn-foe">${predatorSVG(P.look, { size: 84, drawn: true })}<b>${P.name}</b>${stylePill(PRED_STYLE[P.type])}<small>${FOE_KINDS[P.type].icon} ${FOE_KINDS[P.type].big}</small></div>`; }).join('')}</div>
+      <p class="sub">${st.boss ? (foes.length === 1 ? 'One predator.' : `${foes.length} predators, one after another. You face one for each spider you bring.`) : 'One predator blocks the trail. Your team can swap in and out.'}</p>
+      ${state === 'current' ? `<p class="lvl-note ${lvl >= rec ? 'ok' : 'low'}">${lvl >= rec ? '💪' : '📈'} Best for team level <b>${rec}</b>. Your team: <b>${lvl}</b>.${lvl < rec ? ' Hunt for flies to level up, or try it anyway!' : ''}</p>` : ''}
+      ${state === 'current' && k.losses ? `<p class="lvl-note ok">😮‍💨 The predators are tired from last time: <b>${Math.round((1 - Math.max(0.6, 1 - 0.08 * k.losses)) * 100)}% weaker</b>.</p>` : ''}
+      ${state === 'current' && ready.some((t) => t.hp < maxHP(t)) ? '<p class="hp-warn">❤️ Some of your team is hurt. Answer math questions to heal up first!</p>' : ''}
+      <p class="sub center">Prize: 🕸️ ${rw.silk} silk · +${rw.xp} XP each${st.finds && st.finds.length ? ' · new spiders to discover' : ''}${r.final && st.boss ? ' · 👑 Spider King' : ''}</p>
+      ${state === 'current' && block ? `<p class="hp-warn">${block}</p>` : ''}`;
+    if (state === 'current') btns = `<button class="btn big red" id="s-fight" ${block ? 'disabled' : ''}>⚔️ Fight${S.tickets > 0 ? ` (${S.tickets} ready)` : ''}</button>`;
+  }
+  const note = state === 'done' ? '<p class="pill center">✓ Cleared</p>' : state === 'next' ? '<p class="sub center">🔒 Finish the stops before this one first.</p>' : '';
+  const m = modal(`<div class="stop-sheet" style="--c:${r.color}"><p class="sub">${r.icon} ${r.name} · stop ${st.j + 1} of ${STOPS_PER_REGION}</p>
+    <h2>${st.icon} ${esc(st.boss ? `${r.final ? 'Final boss' : 'Boss'}: ${st.title}` : st.kind === 'battle' ? `Battle: ${st.title}` : st.title)}</h2>
+    ${body}${note}<div class="row-btns">${btns}<button class="btn big ghost" data-close>Close</button></div></div>`, { cls: 'tall' });
+  const on = (id, fn) => { const el = m.el.querySelector(id); if (el) el.addEventListener('click', fn); };
+  on('#s-topic', () => { m.close(); if (st.topic !== 'mix' && !(S.topics[st.topic] && S.topics[st.topic].attempts)) return showTip(st.topic); go('practice', st.topic); });
+  on('#s-any', () => { m.close(); go('topics'); });
+  on('#s-fight', () => { m.close(); sfx('tap'); go('stopBattle'); });
+  on('#s-open', () => {
+    m.close();
+    const rw = stopReward(st, k.round);
+    bumpSilk(rw.silk);
+    const finds = completeStop();
+    sfx('levelup'); confetti();
+    modal(`<div class="levelup"><h2>🎁 Treasure!</h2><p class="big-text">+${rw.silk} 🕸️ silk</p>
+      ${finds.length ? `<p>You discovered a new spider!</p>${foundList(finds)}` : ''}
+      <div class="row-btns">${finds.length ? '<button class="btn big green" id="t-den">🕸️ Go to the Den</button>' : ''}<button class="btn big ghost" data-close>Back to the map</button></div></div>`, { onClose: kingdomMap })
+      .el.querySelector('#t-den')?.addEventListener('click', () => go('den'));
+  });
+}
+
+function stopEnd() {
+  const k = K(); const stop = B.stop;
   for (const t of teamHp(B)) {
     const sp = S.spiders.find((x) => x.id === t.spiderId);
     if (!sp) continue;
@@ -1119,103 +1270,58 @@ function denEnd() {
   const lead = team[0];
   let html = '';
   const ups = [];
+  let finds = [];
   if (B.result === 'win') {
-    const rw = denReward(den, lg.round, team.length);
+    const rw = stopReward(stop, k.round, team.length);
     bumpSilk(rw.silk);
     team.forEach((t) => { const lv = giveXP(t, rw.xp); if (lv.length) ups.push([t, lv]); t.wins = (t.wins || 0) + 1; });
-    lg.wins += 1;
-    const wasRound = lg.round;
-    if (den.champion) { lg.champion += 1; lg.round += 1; lg.cleared = 0; } else lg.cleared += 1;
+    k.wins += 1;
+    const wasRound = k.round;
+    finds = completeStop();
     sfx('win'); confetti();
-    html = den.champion
-      ? `<h2>👑 League Champion!</h2><div class="big-badge champ" style="--c:${den.color}">👑</div>
-        <p class="big-text">Your team beat the toughest predators in the world!</p>
-        <p>+${rw.silk} 🕸️ silk · +${rw.xp} XP for each spider</p>
-        <p class="sub">League round ${lg.round} starts now, with tougher predators and bigger prizes.</p>`
-      : `<h2>You earned a badge! 🏅</h2><div class="big-badge" style="--c:${den.color}">${DENS.indexOf(den) + 1}</div>
-        <p class="big-text">${den.name} badge${wasRound > 1 ? ` (round ${wasRound})` : ''}</p>
-        <p>+${rw.silk} 🕸️ silk · +${rw.xp} XP for each spider</p>
-        <p class="sub">${lg.cleared >= BADGES ? 'All 8 badges! Next: the 👑 Champion.' : `Next den: ${nextDen(lg).name}.`}</p>`;
+    const r = stop.region;
+    if (stop.boss && r.final) {
+      html = `<h2>👑 Spider King!</h2><div class="big-badge champ" style="--c:${r.color}">👑</div>
+        <p class="big-text">Your team crossed the whole Spider Kingdom!</p>
+        <p>+${rw.silk} 🕸️ silk · +${rw.xp} XP for each spider</p>${foundList(finds)}
+        <p class="sub">Round ${k.round} starts now: the same trail with tougher predators and bigger prizes.</p>`;
+    } else if (stop.boss) {
+      html = `<h2>${r.name} cleared! 🏅</h2><div class="big-badge" style="--c:${r.color}">${r.icon}</div>
+        <p>+${rw.silk} 🕸️ silk · +${rw.xp} XP for each spider</p>${finds.length ? `<p>New spiders discovered:</p>${foundList(finds)}` : ''}
+        <p class="sub">${wasRound > 1 ? `Round ${wasRound}. ` : ''}The ${REGIONS[stop.ri + 1].name} is open!</p>`;
+    } else {
+      html = `<h2>Trail cleared! ⚔️</h2><p class="big-text">You beat the ${PREDATORS[stop.foes[0]].name}!</p>
+        <p>+${rw.silk} 🕸️ silk · +${rw.xp} XP for each spider</p>`;
+    }
   } else if (B.result === 'lose') {
-    lg.losses += 1;
+    k.losses += 1;
     sfx('lose');
     html = `<h2>Time to rest 💤</h2><div class="stage leafy resting">${spiderSVG(SPIDER_BY_ID[lead.speciesId].look, { size: 140 })}</div>
-      <p>The ${den.name} den was too tough this time. Heal your team with math, then try again!</p>
-      <p class="sub">Tips: every right answer makes the whole team stronger, and bringing a spider with a better type 💪 helps a lot.</p>`;
+      <p>The predators won this time, but they are tired now: next time they will be <b>${Math.round((1 - Math.max(0.6, 1 - 0.08 * k.losses)) * 100)}% weaker</b>.</p>
+      <p class="sub">Heal your team with math. Every right answer also makes the whole team stronger.</p>`;
   } else {
-    html = `<h2>Escaped!</h2><p>Your team got away safely. The den will be waiting.</p>`;
+    html = '<h2>Escaped!</h2><p>Your team got away safely. The predators will be waiting.</p>';
   }
-  S.battles.push({ at: Date.now(), spider: lead.speciesId, foe: den.id, den: true, result: B.result, rounds: B.round });
+  S.battles.push({ at: Date.now(), spider: lead.speciesId, foe: stop.foes.join('+'), stop: stop.n, result: B.result, rounds: B.round });
   if (S.battles.length > 60) S.battles.shift();
   persist();
   const m = modal(`<div class="levelup">${html}<div class="row-btns">
-      ${B.result === 'lose' ? '<button class="btn big green" id="heal-go">🩹 Heal with math</button>' : '<button class="btn big green" id="lg-go">🏆 League</button>'}
-      <button class="btn big ghost" id="home-go">Home</button></div></div>`);
-  const hg = m.el.querySelector('#heal-go');
-  if (hg) hg.addEventListener('click', () => { m.close(); go('topics'); });
-  const lgo = m.el.querySelector('#lg-go');
-  if (lgo) lgo.addEventListener('click', () => { m.close(); go('league'); });
-  m.el.querySelector('#home-go').addEventListener('click', () => { m.close(); go('home'); });
+      ${B.result === 'lose' ? '<button class="btn big green" id="heal-go">🩹 Heal with math</button>' : '<button class="btn big green" id="map-go">🗺️ Map</button>'}
+      ${finds.length ? '<button class="btn big ghost" id="den-go">🕸️ Den</button>' : ''}
+      <button class="btn big ghost" id="home-go">Home</button></div></div>`, { cls: 'tall' });
+  const on = (id, fn) => { const el = m.el.querySelector(id); if (el) el.addEventListener('click', () => { m.close(); fn(); }); };
+  on('#heal-go', () => go('topics'));
+  on('#map-go', () => go('map'));
+  on('#den-go', () => go('den'));
+  on('#home-go', () => go('home'));
   const chain = (i) => { if (i < ups.length) celebrateLevels(ups[i][0], ups[i][1], () => chain(i + 1)); };
   chain(0);
 }
 
-function league() {
-  if (!leagueOn()) return go('home');
-  const lg = L(); const team = teamSpiders(); const den = nextDen(lg);
-  const ready = team.filter((t) => !t.resting && t.hp > 0);
-  const foes = foesFor(den, ready.length || team.length);
-  const lvl = avgLevel(ready.length ? ready : team);
-  const rec = recLevel(den, lg.round);
-  const hurt = ready.some((t) => t.hp < maxHP(t));
-  const rw = denReward(den, lg.round, Math.max(1, ready.length));
-  let block = '';
-  if (!ready.length) block = '💤 Your whole team is resting. Answer math questions to heal them!';
-  else if (S.tickets <= 0) block = `Answer ${TICKET_EVERY - S.ticketProgress} more question${TICKET_EVERY - S.ticketProgress === 1 ? '' : 's'} right to earn a battle!`;
-  app.innerHTML = `${topBar('Spider League', 'home')}
-  <main class="screen league">
-    <section class="card">
-      <div class="lc-head"><b>${lg.round > 1 ? `League round ${lg.round}` : 'Badges'}</b><span>${Math.min(lg.cleared, BADGES)} of ${BADGES}${lg.champion ? ` · 👑 Champion ×${lg.champion}` : ''}</span></div>
-      <div class="badge-track">${DENS.map((d, i) => `<div class="bt"><span class="lbadge ${i < lg.cleared ? 'won' : i === lg.cleared ? 'next' : ''} ${d.champion ? 'champ' : ''}" style="--c:${d.color}">${d.champion ? '👑' : i + 1}</span><small>${d.champion ? 'Champion' : d.name}</small></div>`).join('')}</div>
-    </section>
-    <section class="card">
-      <div class="lc-head"><b>Your team</b><button class="btn small ghost" id="team-edit">✏️ Change team</button></div>
-      <div class="team-grid">${Array.from({ length: TEAM_MAX }, (_, i) => {
-        const t = team[i];
-        if (!t) return `<button class="team-slot empty" data-edit="1"><span>＋</span><small>${S.spiders.length > team.length ? 'Add a spider' : 'Adopt more spiders in the Den'}</small></button>`;
-        const sp = SPIDER_BY_ID[t.speciesId];
-        return `<div class="team-slot ${t.resting ? 'resting' : ''}"><div class="ts-art">${spiderSVG(sp.look, { size: 76, drawn: true })}${t.resting ? '<i>💤</i>' : ''}</div><b>${esc(displayName(t))}</b>${stylePill(sp.style)}<small>Lv ${t.level}</small>${hpBar(t.hp, maxHP(t), 'small')}</div>`;
-      }).join('')}</div>
-      <div class="sub center">Mix types so you always have a good match:</div>${triangleHTML()}
-    </section>
-    <section class="card den-next" style="--c:${den.color}">
-      <div class="dn-head"><span class="lbadge next ${den.champion ? 'champ' : ''}" style="--c:${den.color}">${den.champion ? '👑' : DENS.indexOf(den) + 1}</span><div><h2>${den.champion ? 'The Champion' : `${den.name} den`}</h2><span class="sub">${den.place}</span></div></div>
-      <p class="sub">${foes.length === 1 ? 'One predator.' : `${foes.length} predators, one after another.`} You face one predator for each spider you bring.</p>
-      <div class="dn-foes">${foes.map((pid) => { const P = PREDATORS[pid]; return `<div class="dn-foe">${predatorSVG(P.look, { size: 84, drawn: true })}<b>${P.name}</b>${stylePill(PRED_STYLE[P.type])}<small>${FOE_KINDS[P.type].icon} ${FOE_KINDS[P.type].big}</small></div>`; }).join('')}</div>
-      <p class="lvl-note ${lvl >= rec ? 'ok' : 'low'}">${lvl >= rec ? '💪' : '📈'} Best for team level <b>${rec}</b> or higher. Your team: <b>${lvl}</b>.${lvl < rec ? ' Hunt for flies to level up first, or try it anyway!' : ''}</p>
-      ${hurt ? '<p class="hp-warn">❤️ Some of your team is hurt. Answer math questions to heal up first!</p>' : ''}
-      <p class="sub center">Prize: 🏅 badge · 🕸️ ${rw.silk} silk · +${rw.xp} XP for each spider</p>
-      ${block ? `<p class="hp-warn">${block}</p>` : ''}
-      <button class="btn big red" id="den-go" ${block ? 'disabled' : ''}>⚔️ Fight the den${S.tickets > 0 ? ` (${S.tickets} battle${S.tickets === 1 ? '' : 's'} ready)` : ''}</button>
-    </section>
-    <p class="center"><button class="btn small ghost" id="wild-go">🌿 Wild battle instead</button></p>
-  </main>`;
-  bindTopBar();
-  $('#team-edit').addEventListener('click', teamPicker);
-  $$('[data-edit]').forEach((b) => b.addEventListener('click', () => (S.spiders.length > team.length ? teamPicker() : go('den'))));
-  $('#den-go').addEventListener('click', () => { if (!block) { sfx('tap'); go('denBattle'); } });
-  $('#wild-go').addEventListener('click', () => {
-    const s = active();
-    if (s.resting || s.hp <= 0) return toast(`${esc(displayName(s))} is resting. Answer questions to heal it! 🩹`);
-    if (S.tickets <= 0) return toast('Answer more questions right to earn a battle!');
-    go('hunt');
-  });
-}
-
 function teamPicker() {
-  const lg = L(); teamSpiders();
+  const lg = K(); teamSpiders();
   const pick = [...lg.team];
-  const m = modal(`<h2>Choose your team</h2><p class="sub">Pick up to ${TEAM_MAX} spiders. The first one leads.</p><div class="pick-grid" id="pick-grid"></div>
+  const m = modal(`<h2>Choose your team</h2><p class="sub">Pick up to ${TEAM_MAX} spiders. The first one leads. Mix types so you always have a good match.</p><div class="pick-grid" id="pick-grid"></div>
     <div class="row-btns"><button class="btn big green" id="pick-done">Done</button></div>`, { cls: 'tall' });
   const draw = () => {
     m.el.querySelector('#pick-grid').innerHTML = S.spiders.map((t) => {
@@ -1230,7 +1336,7 @@ function teamPicker() {
     }));
   };
   draw();
-  m.el.querySelector('#pick-done').addEventListener('click', () => { lg.team = pick; persist(); m.close(); league(); });
+  m.el.querySelector('#pick-done').addEventListener('click', () => { lg.team = pick; persist(); m.close(); kingdomMap(); });
 }
 
 // ---------- bonus round ----------
@@ -1308,7 +1414,7 @@ function parent() {
         <div><b>${S.bestStreak}</b><small>best streak</small></div>
         <div><b>${S.spiders.length}/${SPIDERS.length}</b><small>spiders</small></div>
         <div><b>${wins}/${S.battles.length}</b><small>battles won</small></div>
-        ${leagueOn() ? `<div><b>${Math.min(L().cleared, BADGES)}/${BADGES}${L().champion ? ` 👑${L().champion}` : ''}</b><small>League badges</small></div>` : ''}
+        ${mapOn() ? `<div><b>${K().done}/${TOTAL_STOPS}${K().kings ? ` 👑${K().kings}` : ''}</b><small>map stops${K().round > 1 ? ` (round ${K().round})` : ''}</small></div>` : ''}
       </div>
     </section>
     <section class="card">
@@ -1332,7 +1438,7 @@ function parent() {
       <label>Starting level for new topics
         <select id="set-tier">${[1, 2, 3].map((t) => `<option value="${t}" ${S.settings.startTier === t ? 'selected' : ''}>${TIER_NAMES[t]}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" id="set-unlock" ${S.settings.unlockAll ? 'checked' : ''}> Unlock all spiders (testing)</label>
-      <label class="chk"><input type="checkbox" id="set-classic" ${S.settings.classic ? 'checked' : ''}> Classic game (turn off the Spider League)</label>
+      <label class="chk"><input type="checkbox" id="set-classic" ${S.settings.classic ? 'checked' : ''}> Classic game (turn off the Spider Kingdom map)</label>
       <div class="row-btns">
         <button class="btn small green" id="set-save">Save</button>
         <button class="btn small ghost" id="give">+200 silk & 3 battles (testing)</button>

@@ -1,8 +1,8 @@
-// Simulates League den battles for balance: run with `node tests/league.test.mjs`.
+// Simulates Spider Kingdom map battles for balance: run with `node tests/kingdom.test.mjs`.
 // Teams start at full health. "smart" uses habits (as in battle.test) and swaps into a better type match.
 import { SPIDERS, makeSpider, maxHP, matchup } from '../www/js/spiders.js';
 import { createTeamBattle, playerTurn, foeTurn, swapIn, benchOf, FOE_KINDS } from '../www/js/battle.js';
-import { DENS, foesFor, denPower, recLevel } from '../www/js/league.js';
+import { TOTAL_STOPS, stopAt, foesFor, stopPower, recLevel } from '../www/js/kingdom.js';
 
 function pickMove(b) {
   const avail = new Set(b.moves.filter((m) => !m.locked && m.left > 0).map((m) => m.id));
@@ -23,12 +23,12 @@ function bestBench(b) {
   return best;
 }
 
-export function simDen(den, ids, level, smart, round = 1, N = 500) {
+export function simStop(stop, ids, level, smart, round = 1, N = 400, losses = 0) {
   let wins = 0;
   for (let n = 0; n < N; n++) {
     const team = ids.map((id) => { const s = makeSpider(id); s.level = level; s.hp = maxHP(s); return s; });
     const avgLvl = level;
-    const b = createTeamBattle(team, foesFor(den, team.length), denPower(den, avgLvl, round, team.length));
+    const b = createTeamBattle(team, foesFor(stop, team.length), stopPower(stop, avgLvl, round, team.length, losses));
     let g = 0, swappedFor = -1;
     while (!b.over && g++ < 400) {
       if (b.phase === 'foe') { foeTurn(b); continue; }
@@ -45,13 +45,20 @@ export function simDen(den, ids, level, smart, round = 1, N = 500) {
   return Math.round((wins / N) * 100);
 }
 
-const teams = { starters: ['zebra', 'orb', 'crab'], solo: ['zebra'], duo: ['orb', 'crab'] };
+const fights = Array.from({ length: TOTAL_STOPS }, (_, n) => stopAt(n)).filter((s) => s.kind === 'battle' || s.boss);
+const teams = { solo: ['zebra'], starters: ['zebra', 'orb', 'crab'] };
 for (const [name, ids] of Object.entries(teams)) {
-  console.log(`\n${name}: den | at level bite/smart | 3 below | 3 above`);
-  for (const den of DENS) {
-    const L = recLevel(den);
-    const row = [L, Math.max(1, L - 3), L + 3].map((l) => `${simDen(den, ids, l, false)}/${simDen(den, ids, l, true)}`);
-    console.log(`${den.name.padEnd(14)} Lv${String(L).padStart(2)} ${row.join('  ')}`);
+  console.log(`\n${name}: stop | at level bite/smart | 3 below | 3 below after 3 losses`);
+  for (const st of fights) {
+    const L = recLevel(st);
+    const lo = Math.max(1, L - 3);
+    const row = [`${simStop(st, ids, L, false)}/${simStop(st, ids, L, true)}`, `${simStop(st, ids, lo, false)}/${simStop(st, ids, lo, true)}`, `${simStop(st, ids, lo, false, 1, 400, 3)}/${simStop(st, ids, lo, true, 1, 400, 3)}`];
+    console.log(`${(st.region.name + ' ' + (st.boss ? 'boss' : 'battle')).padEnd(24)} Lv${String(L).padStart(2)}  ${row.join('  ')}`);
   }
 }
-console.log('\nround 2, starters at level:', DENS.map((d) => simDen(d, teams.starters, recLevel(d, 2), true, 2, 300)).join(' '));
+// Nobody gets stuck: a team 3 levels low, playing smart, must have a real chance once the predators tire.
+for (const st of fights) {
+  const L = Math.max(1, recLevel(st) - 3);
+  const w = simStop(st, teams.starters, L, true, 1, 400, 5);
+  if (w < 50) { console.error(`FAIL: ${st.region.name} ${st.kind} only ${w}% after 5 losses at Lv ${L}`); process.exitCode = 1; }
+}
