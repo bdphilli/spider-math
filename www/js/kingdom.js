@@ -11,7 +11,7 @@ export const STOP_KINDS = ['hunt', 'battle', 'treasure', 'hunt2', 'boss'];
 export const STOPS_PER_REGION = STOP_KINDS.length;
 
 // Optional painted backgrounds (www/img/regions/<id>.webp). A region without one uses its drawn scene.
-export const REGION_ART = {};
+export const REGION_ART = Object.fromEntries(['backyard', 'desert', 'forest', 'asia', 'amazon', 'outback'].map((id) => [id, `img/regions/${id}.webp`]));
 
 export const REGIONS = [
   {

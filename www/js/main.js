@@ -1,7 +1,7 @@
 import { TOPICS, TOPIC_BY_ID, makeQuestion, checkAnswer, topicStat, record, starsFor, quickFact, TIER_NAMES, setPlayerName, fr } from './math.js';
 import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt, power, maxHP, makeSpider, displayName, movesFor, giveXP, heal, answersToWake, DANGER_LABEL, STYLES, PRED_STYLE } from './spiders.js';
 import { spiderSVG, predatorSVG } from './art.js';
-import { PHOTOS, photoCredit } from './photos.js';
+import { PHOTOS, CREDITED, photoCredit } from './photos.js';
 import { createBattle, createTeamBattle, swapIn, benchOf, teamHp, playerTurn, foeTurn, run as runAway, winReward, battleMatch, foeInfo, estimate, effects, MATCH, FOE_KINDS } from './battle.js';
 import { REGIONS, REGION_ART, REGION_OF, TEAM_MAX, TOTAL_STOPS, STOPS_PER_REGION, defaultKingdom, stopAt, foesFor, stopPower, recLevel, stopReward, huntProgress } from './kingdom.js';
 import { regionScene, STOP_POS } from './mapart.js';
@@ -275,7 +275,7 @@ function holdToOpen(el, fn) {
 function showCredits() {
   const names = { ...Object.fromEntries(SPIDERS.map((x) => [x.id, x.name])), ...Object.fromEntries(Object.entries(PREDATORS).map(([k, v]) => [k, v.name])) };
   modal(`<h2>📷 Photo credits</h2><p class="sub">Real photos from Wikimedia Commons, shared under free licenses. Thank you, photographers!</p>
-    <ul class="credits-list">${Object.keys(PHOTOS).map((id) => `<li><b>${names[id] || id}</b>: ${photoCredit(id, false)}</li>`).join('')}</ul>
+    <ul class="credits-list">${CREDITED.map((id) => `<li><b>${names[id] || id}</b>: ${photoCredit(id, false)}</li>`).join('')}</ul>
     <button class="btn big green" data-close>Close</button>`, { cls: 'tall' });
 }
 
@@ -283,7 +283,7 @@ function factCard(sp, owned = true) {
   const st = SPIDER_BY_ID[sp.id].base;
   modal(`<div class="factcard">
     <div class="stage leafy">${spiderSVG(sp.look, { size: 200, silhouette: !owned })}</div>
-    ${owned && PHOTOS[sp.id] ? `<p class="photo-credit">${photoCredit(sp.id)}</p>` : ''}
+    ${owned && CREDITED.includes(sp.id) ? `<p class="photo-credit">${photoCredit(sp.id)}</p>` : ''}
     <h2>${sp.name}</h2>
     <p class="sub"><i>${sp.sci}</i> · Rank ${sp.rank} of ${SPIDERS.length} · Power ${power(st)}</p>
     <p>${stylePill(sp.style)} <span class="sub">${STYLES[sp.style].why}</span></p>
@@ -661,7 +661,7 @@ function den() {
         </div>`;
       }).join('')}
     </div>
-    ${Object.keys(PHOTOS).length ? '<p class="center"><button class="btn small ghost" id="credits">📷 Photo credits</button></p>' : ''}
+    ${CREDITED.length ? '<p class="center"><button class="btn small ghost" id="credits">📷 Photo credits</button></p>' : ''}
   </main>`;
   bindTopBar();
   const cr = $('#credits'); if (cr) cr.addEventListener('click', showCredits);
@@ -815,8 +815,8 @@ function battlePanel(who) {
 
 function arenaHTML() {
   return `${battlePanel('foe')}
-      <div class="fighter foe" id="foe-art">${predatorSVG(PREDATORS[B.foe.predatorId].look, { size: 150 })}</div>
-      <div class="fighter me" id="me-art">${spiderSVG(SPIDER_BY_ID[B.me.speciesId].look, { size: 150, anim: 'idle' })}</div>
+      <div class="fighter foe" id="foe-art">${predatorSVG(PREDATORS[B.foe.predatorId].look, { size: 150, cut: true, face: 'left', anim: 'idle' })}</div>
+      <div class="fighter me" id="me-art">${spiderSVG(SPIDER_BY_ID[B.me.speciesId].look, { size: 150, anim: 'idle', cut: true, face: 'right' })}</div>
       ${battlePanel('me')}`;
 }
 
@@ -828,8 +828,17 @@ function lineupHTML() {
   return `<div class="lineup"><div><small>Your team</small>${mine}</div><div><small>Predators</small>${foes}</div></div>`;
 }
 
+// The battle takes place in a habitat: the map region you're in, or your spider's home region.
+function battleBackdrop() {
+  const r = B.team ? REGIONS[Math.min(REGIONS.length - 1, Math.floor(K().done / STOPS_PER_REGION))] : REGION_OF[B.me.speciesId];
+  return r && REGION_ART[r.id];
+}
+
 function renderArena() {
   $('#arena').innerHTML = arenaHTML();
+  const bg = battleBackdrop();
+  $('#arena').classList.toggle('habitat', !!bg);
+  $('#arena').style.backgroundImage = bg ? `url(${bg})` : '';
   const M = MATCH[B.match];
   $('#match').className = `match-chip match-${B.match}`;
   $('#match').textContent = `${M.icon} ${M.label}`;
@@ -840,7 +849,7 @@ function battleScreen(intro) {
   const M = MATCH[B.match];
   app.innerHTML = `<main class="screen battle">
     <div class="bhead"><span class="round" id="round">Round 1</span><span class="match-chip match-${B.match}" id="match">${M.icon} ${M.label}</span><button class="help-btn" id="b-help" aria-label="How battles work">❓</button></div>
-    <div class="arena" id="arena">${arenaHTML()}</div>
+    ${(() => { const bg = battleBackdrop(); return `<div class="arena ${bg ? 'habitat' : ''}" id="arena"${bg ? ` style="background-image:url(${bg})"` : ''}>${arenaHTML()}</div>`; })()}
     ${B.team ? `<div id="lineup">${lineupHTML()}</div>` : ''}
     <div class="msgbox" id="msg"></div>
     <div class="scout" id="scout"></div>
@@ -974,6 +983,15 @@ function floatNum(who, text, cls) {
   setTimeout(() => n.parentNode && n.parentNode.removeChild(n), 1200);
 }
 
+// A burst where a hit lands, and the whole arena jolts on big hits.
+function impact(who, crit) {
+  const b = document.createElement('div');
+  b.className = `burst ${crit ? 'crit' : ''} ${who === 'foe' ? 'on-foe' : 'on-me'}`;
+  artOf(who).appendChild(b);
+  setTimeout(() => b.parentNode && b.parentNode.removeChild(b), 600);
+  const a = $('#arena'); if (a) replay(a, crit ? 'quake-big' : 'quake');
+}
+
 function setTurn(who) {
   $('#me-art').classList.toggle('turn', who === 'me');
   $('#foe-art').classList.toggle('turn', who === 'foe');
@@ -992,7 +1010,7 @@ async function playEvent(ev) {
     return;
   }
   if (ev.anim === 'faint') {
-    replay(artOf('me'), 'stunned');
+    replay(artOf('me'), 'faint');
     sfx('lose');
     await pause(1400);
     return;
@@ -1000,12 +1018,15 @@ async function playEvent(ev) {
   if (ev.anim === 'hit') {
     const attacker = ev.target === 'foe' ? 'me' : 'foe';
     replay(artOf(attacker), 'lunge');
-    await pause(260);
+    await pause(300);
     replay(artOf(ev.target), 'shake');
+    impact(ev.target, ev.crit);
     sfx('hit');
     floatNum(ev.target, `−${ev.dmg}`, ev.crit ? 'crit' : '');
     hpOf(ev.target, ev);
     renderBadges();
+    const left = ev.target === 'foe' ? ev.foeHp : ev.meHp;
+    if (left <= 0) { await pause(450); artOf(ev.target).classList.add('faint'); }
     await pause(1300);
     return;
   }
