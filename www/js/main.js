@@ -270,7 +270,7 @@ function home() {
     if (!mapOn() && S.tickets <= 0) return toast(`Answer ${TICKET_EVERY - S.ticketProgress} more question${TICKET_EVERY - S.ticketProgress === 1 ? '' : 's'} right to earn a battle!`);
     sfx('tap'); go('hunt');
   });
-  holdToOpen($('#parent'), () => go('parent'));
+  holdToOpen($('#parent'), openGrownups);
   const kc = $('#map-card'); kc && kc.addEventListener('click', () => { sfx('tap'); go('map'); });
 }
 
@@ -297,6 +297,80 @@ function holdToOpen(el, fn) {
   el.addEventListener('pointerdown', start);
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => el.addEventListener(ev, stop));
   el.addEventListener('click', () => toast('Press and hold for 3 seconds'));
+}
+
+// ---------- grown-ups password ----------
+// The password is chosen on this device the first time Grown-ups is opened. Only a salted hash is kept
+// (in its own storage slot, so backups and "Reset everything" never include or remove it).
+const LOCK_KEY = 'spiderMath.grownups.v1';
+const getLock = () => { try { return JSON.parse(localStorage.getItem(LOCK_KEY)) || null; } catch (e) { return null; } };
+const setLock = (v) => { try { v ? localStorage.setItem(LOCK_KEY, JSON.stringify(v)) : localStorage.removeItem(LOCK_KEY); } catch (e) { /* ignore */ } };
+
+async function hashPw(pw, salt) {
+  const text = `${salt}:${pw}`;
+  try {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 150000, hash: 'SHA-256' }, key, 256);
+    return 'p2:' + [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) {
+    // Older browsers without crypto.subtle: a simple scrambled hash (still never stores the password itself).
+    let h = 2166136261;
+    for (let r = 0; r < 5000; r++) for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i) + r; h = Math.imul(h, 16777619) >>> 0; }
+    return 'f1:' + h.toString(16);
+  }
+}
+
+function pwModal(html, onOk) {
+  const m = modal(`${html}<div class="row-btns"><button class="btn big green" id="pw-ok">OK</button><button class="btn big ghost" data-close>Cancel</button></div>`, { cls: 'pw-modal' });
+  const ok = m.el.querySelector('#pw-ok');
+  const run = () => onOk(m);
+  ok.addEventListener('click', run);
+  m.el.querySelectorAll('input').forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); }));
+  const first = m.el.querySelector('input'); if (first) setTimeout(() => first.focus(), 50);
+  return m;
+}
+
+function setPassword(then) {
+  pwModal(`<h2>🔒 Set a grown-up password</h2>
+    <p class="sub">You'll need it every time you open Grown-ups. Pick something your player won't guess (at least 4 characters).</p>
+    <label class="field">Password<input id="pw1" type="password" autocomplete="new-password"></label>
+    <label class="field">Type it again<input id="pw2" type="password" autocomplete="new-password"></label>`, async (m) => {
+    const a = m.el.querySelector('#pw1').value, b = m.el.querySelector('#pw2').value;
+    if (a.length < 4) return toast('Use at least 4 characters');
+    if (a !== b) return toast("The two passwords don't match");
+    const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    setLock({ salt, hash: await hashPw(a, salt) });
+    m.close(); toast('Password saved'); then && then();
+  });
+}
+
+function forgotPassword() {
+  // A sum too big for a young player to do in their head (no easy round numbers).
+  const r = (lo, hi) => { let n; do { n = lo + Math.floor(Math.random() * (hi - lo + 1)); } while (n % 10 === 0 || n % 10 === 1); return n; };
+  const a = r(234, 987), b = r(23, 98);
+  pwModal(`<h2>Forgot the password?</h2>
+    <p class="sub">Grown-ups only: solve this to set a new password. Your progress stays safe.</p>
+    <p class="pw-q"><b>${a} × ${b} = ?</b></p>
+    <label class="field">Answer<input id="pw-ans" inputmode="numeric" autocomplete="off"></label>`, (m) => {
+    if (Number(m.el.querySelector('#pw-ans').value.replace(/[^0-9]/g, '')) !== a * b) { m.close(); return toast('Not quite. Try again later.'); }
+    setLock(null); m.close(); setPassword(() => go('parent'));
+  });
+}
+
+function openGrownups() {
+  const lock = getLock();
+  if (!lock) return setPassword(() => go('parent'));
+  let busy = false;
+  const m = pwModal(`<h2>🔒 Grown-ups only</h2>
+    <label class="field">Password<input id="pw" type="password" autocomplete="current-password"></label>
+    <button class="link-btn pw-forgot" id="pw-forgot">Forgot password?</button>`, async (mm) => {
+    if (busy) return; busy = true;
+    const ok = (await hashPw(mm.el.querySelector('#pw').value, lock.salt)) === lock.hash;
+    busy = false;
+    if (ok) { mm.close(); go('parent'); } else { toast('Wrong password'); mm.el.querySelector('#pw').value = ''; }
+  });
+  m.el.querySelector('#pw-forgot').addEventListener('click', () => { m.close(); forgotPassword(); });
 }
 
 function showCredits() {
@@ -1527,6 +1601,7 @@ function parent() {
         <button class="btn small ghost" id="give">+200 silk & 3 battles (testing)</button>
         <button class="btn small ghost" id="export">Back up progress</button>
         <button class="btn small ghost" id="import">Restore backup</button>
+        <button class="btn small ghost" id="pw-change">Change password</button>
         <button class="btn small red" id="wipe">Reset everything</button>
       </div>
     </section>
@@ -1546,6 +1621,7 @@ function parent() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'spider-math-progress.json'; a.click();
   });
   $('#import').addEventListener('click', restoreBackup);
+  $('#pw-change').addEventListener('click', () => setPassword());
   $('#wipe').addEventListener('click', () => {
     const m = modal(`<h2>Reset everything?</h2><p>This deletes all spiders and progress on this device.</p>
       <div class="row-btns"><button class="btn big red" id="yes">Yes, reset</button><button class="btn big ghost" data-close>Cancel</button></div>`);
