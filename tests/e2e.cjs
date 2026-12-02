@@ -209,9 +209,33 @@ const shots = process.argv[3] || null;
   const pl = await page.$('#parent');
   await pl.scrollIntoViewIfNeeded();
   const bb = await pl.boundingBox();
+  const hold = async () => {
+    const el = await page.$('#parent'); await el.scrollIntoViewIfNeeded(); const b = await el.boundingBox();
+    await page.mouse.move(b.x + 10, b.y + 10); await page.mouse.down(); await page.waitForTimeout(3200); await page.mouse.up();
+  };
   await page.mouse.move(bb.x + 10, bb.y + 10); await page.mouse.down(); await page.waitForTimeout(3200); await page.mouse.up();
+  // First time: set a password
+  await page.waitForSelector('#pw1');
+  await shot('12a-set-password');
+  await page.fill('#pw1', 'web5'); await page.fill('#pw2', 'web5'); await page.click('#pw-ok');
   await page.waitForSelector('.kpis');
   await shot('12-parent');
+  // Next time: the password is required
+  await page.goto(base); await page.waitForSelector('.spider-card');
+  await hold(); await page.waitForSelector('#pw');
+  await page.fill('#pw', 'nope'); await page.click('#pw-ok'); await page.waitForTimeout(800);
+  if (await page.$('.kpis')) throw new Error('wrong password opened Grown-ups');
+  await shot('12b-password');
+  await page.fill('#pw', 'web5'); await page.click('#pw-ok');
+  await page.waitForSelector('.kpis');
+  // Forgot password: the grown-up math check leads to a new password
+  await page.goto(base); await page.waitForSelector('.spider-card');
+  await hold(); await page.waitForSelector('#pw-forgot'); await page.click('#pw-forgot');
+  const ans = await page.evaluate(() => { const [a, b] = document.querySelector('.pw-q b').textContent.match(/\d+/g).map(Number); return a * b; });
+  await shot('12c-forgot');
+  await page.fill('#pw-ans', String(ans)); await page.click('#pw-ok');
+  await page.waitForSelector('#pw1'); await page.fill('#pw1', 'silk7'); await page.fill('#pw2', 'silk7'); await page.click('#pw-ok');
+  await page.waitForSelector('.kpis');
 
   await browser.close();
   if (errors.length) { console.error('ERRORS:\n' + errors.join('\n')); process.exit(1); }

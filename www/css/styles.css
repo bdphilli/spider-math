@@ -789,3 +789,8 @@ b, strong { font-weight: 600; }
 .screen.home .big-action.blue { background-image: linear-gradient(160deg, #3b8acb, #2a6aa3) !important; }
 .screen.home .big-action span .ic { width: 34px; height: 34px; stroke-width: 1.8; }
 .screen.home .big-action { font-weight: 700; }
+
+/* Grown-ups password */
+.pw-modal .field { margin: 10px 0; }
+.pw-modal .pw-q { font-size: 1.6rem; margin: 8px 0; }
+.pw-modal .pw-forgot { margin-top: 6px; font-size: 0.9rem; opacity: 0.75; }
