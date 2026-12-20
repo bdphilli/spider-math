@@ -18,7 +18,7 @@ export function defaultState() {
     sessions: [],
     battles: [],
     bonusBest: 0,
-    settings: { sound: true, narration: false, unlockAll: false, startTier: 1 },
+    settings: { sound: true, narration: false, unlockAll: false, startTier: 1, stacked: true },
     createdAt: Date.now(),
   };
 }

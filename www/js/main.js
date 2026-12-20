@@ -6,6 +6,8 @@ import { createBattle, createTeamBattle, swapIn, benchOf, teamHp, playerTurn, fo
 import { LAYOUT, migrateDone, REGIONS, REGION_ART, REGION_OF, TEAM_MAX, TOTAL_STOPS, STOPS_PER_REGION, defaultKingdom, stopAt, foesFor, stopPower, recLevel, stopReward, huntProgress } from './kingdom.js';
 import { regionScene, STOP_POS } from './mapart.js';
 import { load, save, reset } from './storage.js';
+import { applyLayout, canStack } from './layout.js';
+import { mountSketch, resetSketch, hasSketch, SK_ICONS } from './sketch.js';
 import { sfx, speak, configure, stopSpeaking, canSpeak } from './audio.js';
 import { coinSVG, COINS, blocksSVG } from './visuals.js';
 import { esc, pick, shuffle, clamp } from './util.js';
@@ -472,10 +474,13 @@ function renderQuestion() {
     </div>
     <div class="dots">${Array.from({ length: ROUND_LEN }, (_, k) => `<i class="${k < R.i ? 'done' : k === R.i ? 'now' : ''}"></i>`).join('')}</div>
     <section class="card qcard">
-      <div class="q-top"><span class="tier t${q.tier}">${TIER_NAMES[q.tier]}</span>${canSpeak() ? '<button class="icon-btn" id="say" aria-label="Read question">🔊</button>' : ''}</div>
+      <div class="q-top"><span class="tier t${q.tier}">${TIER_NAMES[q.tier]}</span>
+        ${canStack(q.prompt) ? `<div class="lay-tgl" role="group" aria-label="How to show the problem"><button data-lay="stacked">Stacked</button><button data-lay="inline">In a row</button></div>` : ''}
+        <span class="q-right"><button class="icon-btn sk-tgl" id="sk-tgl" aria-label="Sketch pad">${SK_ICONS.pencil}</button>${canSpeak() ? '<button class="icon-btn" id="say" aria-label="Read question">🔊</button>' : ''}</span></div>
       <div class="prompt">${q.prompt}</div>
       ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
       <div class="answer-area" id="answer"></div>
+      <div class="sketch-area" id="sketch" hidden></div>
       <div class="feedback" id="fb"></div>
     </section>
   </main>`;
@@ -484,6 +489,28 @@ function renderQuestion() {
   say && say.addEventListener('click', () => speak(q.say || q.prompt, true));
   if (S.settings.narration) speak(q.say || q.prompt);
   mountAnswer(q, $('#answer'), submit);
+  bindProblemTools($('.qcard'));
+}
+
+// Stacked / in-a-row switch and the sketch pad, shared by practice questions.
+function bindProblemTools(card) {
+  const paint = () => {
+    applyLayout(card, S.settings.stacked !== false);
+    $$('.lay-tgl button', card).forEach((b) => b.classList.toggle('on', (b.dataset.lay === 'stacked') === (S.settings.stacked !== false)));
+  };
+  paint();
+  $$('.lay-tgl button', card).forEach((b) => b.addEventListener('click', () => {
+    S.settings.stacked = b.dataset.lay === 'stacked'; persist(); sfx('tap'); paint();
+  }));
+  resetSketch();
+  const tgl = $('#sk-tgl', card), pad = $('#sketch', card), ans = $('#answer', card);
+  const show = (open) => {
+    pad.hidden = !open; ans.hidden = open;
+    tgl.classList.toggle('on', open);
+    tgl.classList.toggle('has', !open && hasSketch());
+    if (open) mountSketch(pad, { onClose: () => show(false) });
+  };
+  tgl.addEventListener('click', () => { sfx('tap'); show(pad.hidden); });
 }
 
 function mountAnswer(q, box, onSubmit) {
@@ -1521,6 +1548,7 @@ function bonus() {
     q = quickFact(level);
     window.__sm.bq = q;
     $('#b-q').innerHTML = q.prompt;
+    applyLayout($('#b-q'), S.settings.stacked !== false);
     mountPad(q, $('#b-pad'), (v) => {
       if (v === q.answer) { score += 1; sfx('correct'); $('#b-score').textContent = score; ask(); }
       else { sfx('wrong'); const p = $('#b-pad'); p.clear && p.clear(); }
