@@ -68,9 +68,9 @@ export function clockSVG(h, m, size = 170) {
   }
   const ha = ((h % 12) + m / 60) / 12 * Math.PI * 2 - Math.PI / 2;
   const ma = (m / 60) * Math.PI * 2 - Math.PI / 2;
-  s += `<line x1="50" y1="50" x2="${50 + Math.cos(ha) * 22}" y2="${50 + Math.sin(ha) * 22}" stroke="#2a1e14" stroke-width="4.5" stroke-linecap="round"/>`;
-  s += `<line x1="50" y1="50" x2="${50 + Math.cos(ma) * 34}" y2="${50 + Math.sin(ma) * 34}" stroke="#a0522d" stroke-width="2.6" stroke-linecap="round"/>`;
-  s += '<circle cx="50" cy="50" r="3" fill="#2a1e14"/>';
+  s += `<line x1="50" y1="50" x2="${50 + Math.cos(ha) * 22}" y2="${50 + Math.sin(ha) * 22}" stroke="#000" stroke-width="4.5" stroke-linecap="round"/>`;
+  s += `<line x1="50" y1="50" x2="${50 + Math.cos(ma) * 34}" y2="${50 + Math.sin(ma) * 34}" stroke="#000" stroke-width="2.6" stroke-linecap="round"/>`;
+  s += '<circle cx="50" cy="50" r="3" fill="#000"/>';
   return `<svg class="qvis" viewBox="0 0 100 100" width="${size}" height="${size}">${s}</svg>`;
 }
 
