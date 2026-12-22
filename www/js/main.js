@@ -7,6 +7,7 @@ import { LAYOUT, migrateDone, REGIONS, REGION_ART, REGION_OF, TEAM_MAX, TOTAL_ST
 import { regionScene, STOP_POS } from './mapart.js';
 import { load, save, reset } from './storage.js';
 import { applyLayout, canStack } from './layout.js';
+import { flagQuestion, unflag } from './flags.js';
 import { mountSketch, resetSketch, hasSketch, SK_ICONS } from './sketch.js';
 import { sfx, speak, configure, stopSpeaking, canSpeak } from './audio.js';
 import { coinSVG, COINS, blocksSVG } from './visuals.js';
@@ -172,7 +173,7 @@ function go(screen, arg) {
   if (cleanup) { cleanup(); cleanup = null; }
   document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
   window.scrollTo(0, 0);
-  const screens = { welcome, home, topics, practice, den, hunt: battleSelect, battle, bonus, parent, map: kingdomMap, league: kingdomMap, stopBattle };
+  const screens = { welcome, home, topics, practice, den, hunt: battleSelect, battle, bonus, parent, review, map: kingdomMap, league: kingdomMap, stopBattle };
   (screens[screen] || home)(arg);
   if (!nudged && Date.now() - sessionStart > SESSION_NUDGE_MIN * 60000) {
     nudged = true;
@@ -451,7 +452,7 @@ function pickMixTopic() {
 
 function practice(topicId) {
   const s = active();
-  R = { topicId, i: 0, correct: 0, silk: 0, xp: 0, healed: 0, levels: [], tickets: 0, starsBefore: totalStars(), fliesBefore: S.totalCorrect, tierMoves: [], q: null, tries: 0 };
+  R = { topicId, i: 0, correct: 0, silk: 0, xp: 0, healed: 0, levels: [], tickets: 0, starsBefore: totalStars(), fliesBefore: S.totalCorrect, tierMoves: [], flagged: 0, q: null, tries: 0 };
   nextQuestion();
 }
 
@@ -481,6 +482,7 @@ function renderQuestion() {
       ${q.visual ? `<div class="visual">${q.visual}</div>` : ''}
       <div class="answer-area" id="answer"></div>
       <div class="sketch-area" id="sketch" hidden></div>
+      <button class="btn ghost idk" id="idk">❓ I don't know</button>
       <div class="feedback" id="fb"></div>
     </section>
   </main>`;
@@ -489,6 +491,7 @@ function renderQuestion() {
   say && say.addEventListener('click', () => speak(q.say || q.prompt, true));
   if (S.settings.narration) speak(q.say || q.prompt);
   mountAnswer(q, $('#answer'), submit);
+  $('#idk').addEventListener('click', dontKnow);
   bindProblemTools($('.qcard'));
 }
 
@@ -672,6 +675,7 @@ function submit(value, btn) {
   const stat = topicStat(S, q.topic);
   if (res.ok) {
     R.locked = true;
+    $('#idk').hidden = true;
     if (btn) btn.classList.add('right');
     const firstTry = R.tries === 0;
     const moved = record(stat, firstTry, null);
@@ -706,12 +710,36 @@ function submit(value, btn) {
   persist();
   S.streak = 0;
   S.totalAnswered += 1;
+  showSteps(q, "Let's work it out together:");
+}
+
+// "I don't know": no silk, XP or healing. The question is saved for a grown-up and the worked steps are shown.
+// It counts as a miss for the topic level (so questions get easier if needed) but doesn't end a streak.
+function dontKnow() {
+  if (R.locked) return;
+  R.locked = true;
+  const q = R.q, stat = topicStat(S, q.topic);
+  const moved = record(stat, false, null);
+  if (moved) R.tierMoves.push({ topic: q.topic, moved, tier: stat.tier });
+  S.totalAnswered += 1;
+  R.flagged += 1;
+  flagQuestion(S, q, answerHtml(q));
+  persist();
+  sfx('tap');
+  if (q.type !== 'mc') $('#answer').hidden = true;
+  showSteps(q, "That's okay! Here's how it works:", '<p class="sub">Saved to go over with a grown-up.</p>');
+}
+
+function showSteps(q, title, note = '') {
+  $('#idk').hidden = true;
   $$('.choice').forEach((c) => { c.disabled = true; if (q.choices && q.choices.find((x) => x.key === c.dataset.k && x.ok)) c.classList.add('right'); });
-  fb.innerHTML = `<div class="steps-msg"><b>Let's work it out together:</b><ol>${q.steps.map((st) => `<li>${st}</li>`).join('')}</ol>
-    ${q.type !== 'mc' ? `<p>The answer is <b>${answerText(q)}</b>.</p>` : ''}</div>
+  $('#fb').innerHTML = `<div class="steps-msg"><b>${title}</b><ol>${q.steps.map((st) => `<li>${st}</li>`).join('')}</ol>
+    ${q.type !== 'mc' ? `<p>The answer is <b>${answerText(q)}</b>.</p>` : ''}${note}</div>
     <button class="btn big green" id="next">Got it ➜</button>`;
   $('#next').addEventListener('click', () => { R.locked = false; R.i += 1; nextQuestion(); });
 }
+
+const answerHtml = (q) => (q.type === 'mc' ? q.choices.find((c) => c.ok).html : answerText(q));
 
 function answerText(q) {
   if (q.type === 'numline' && q.fracLabels) return fr(Math.round(q.answer * q.d), q.d);
@@ -773,6 +801,7 @@ function results() {
         ${(R.teamLevels || []).map((x) => `<li>🏆 ${esc(x)}</li>`).join('')}
         ${R.healed ? `<li>❤️ healed ${R.healed} HP${s.resting ? '' : ''}</li>` : ''}
         ${R.tickets ? `<li>⚔️ +${R.tickets} battle${R.tickets > 1 ? 's' : ''} earned</li>` : ''}
+        ${R.flagged ? `<li>❓ ${R.flagged} saved to go over with a grown-up</li>` : ''}
         ${starsNow > R.starsBefore ? `<li>🌟 +${starsNow - R.starsBefore} topic star${starsNow - R.starsBefore > 1 ? 's' : ''}!</li>` : ''}
         ${R.tierMoves.filter((m) => m.moved > 0).map((m) => `<li>📈 ${TOPIC_BY_ID[m.topic].name} moved up to ${TIER_NAMES[m.tier]}!</li>`).join('')}
         ${newly.map((sp) => `<li class="unlock">🔓 New spider unlocked in the Den: <b>${sp.name}</b>!</li>`).join('')}
@@ -1603,6 +1632,13 @@ function parent() {
       </div>
     </section>
     <section class="card">
+      <h3>Questions to go over</h3>
+      ${S.flagged.length
+        ? `<p class="sub">${esc(S.player)} tapped "I don't know" on ${S.flagged.length === 1 ? 'this question' : 'these questions'}. Go over ${S.flagged.length === 1 ? 'it' : 'them'} together.</p>
+      <button class="btn big green" data-go="review">Review ${S.flagged.length} question${S.flagged.length === 1 ? '' : 's'}</button>`
+        : '<p class="sub">Nothing saved. When "I don\'t know" is tapped on a question, it shows up here.</p>'}
+    </section>
+    <section class="card">
       <h3>Topics</h3>
       <table class="ptable"><tr><th>Topic</th><th>Level</th><th>Stars</th><th>Right</th><th>Acc.</th></tr>
       ${rows.map((r) => `<tr><td>${r.t.icon} ${r.t.name}</td><td>${r.st ? TIER_NAMES[r.st.tier] : '–'}</td><td>${'★'.repeat(starsFor(r.st))}</td><td>${r.st ? `${r.st.correct}/${r.st.attempts}` : '–'}</td><td>${r.acc === null ? '–' : r.acc + '%'}</td></tr>`).join('')}
@@ -1654,6 +1690,33 @@ function parent() {
     const m = modal(`<h2>Reset everything?</h2><p>This deletes all spiders and progress on this device.</p>
       <div class="row-btns"><button class="btn big red" id="yes">Yes, reset</button><button class="btn big ghost" data-close>Cancel</button></div>`);
     m.el.querySelector('#yes').addEventListener('click', () => { reset(); S = load(); configure(S.settings); m.close(); go('welcome'); });
+  });
+}
+
+// Questions marked "I don't know", newest first. Answers stay hidden so they can be worked out together.
+function review() {
+  const list = [...S.flagged].reverse();
+  app.innerHTML = `${topBar('Review', 'parent')}
+  <main class="screen review">
+    ${list.length ? '<p class="hint-text">Work each one out together, then tap Done to take it off the list.</p>' : '<section class="card center"><h2>All done!</h2><p>There are no questions left to go over.</p></section>'}
+    ${list.map((f) => `<section class="card qcard flagged" data-id="${esc(f.id)}">
+      <div class="q-top"><span class="tier t${f.tier}">${TIER_NAMES[f.tier]}</span><span class="sub">${TOPIC_BY_ID[f.topic].name} · ${new Date(f.at).toLocaleDateString()}${f.times > 1 ? ` · ${f.times} times` : ''}</span></div>
+      <div class="prompt">${f.prompt}</div>
+      ${f.visual ? `<div class="visual">${f.visual}</div>` : ''}
+      ${f.choices ? `<div class="f-choices">${f.choices.map((c) => `<span>${c}</span>`).join('')}</div>` : ''}
+      <div class="steps-msg" hidden><b>How it works:</b><ol>${f.steps.map((st) => `<li>${st}</li>`).join('')}</ol><p>The answer is <b>${f.answer}</b>.</p></div>
+      <div class="row-btns"><button class="btn ghost f-show">Show answer</button><button class="btn green f-done">Done ✔</button></div>
+    </section>`).join('')}
+  </main>`;
+  bindTopBar();
+  $$('.flagged').forEach((card) => {
+    applyLayout(card, S.settings.stacked !== false);
+    const steps = $('.steps-msg', card), show = $('.f-show', card);
+    show.addEventListener('click', () => { steps.hidden = !steps.hidden; show.textContent = steps.hidden ? 'Show answer' : 'Hide answer'; sfx('tap'); });
+    $('.f-done', card).addEventListener('click', () => {
+      unflag(S, card.dataset.id); persist(); sfx('tap');
+      if (S.flagged.length) card.remove(); else review();
+    });
   });
 }
 
