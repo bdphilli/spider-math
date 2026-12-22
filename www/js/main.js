@@ -1,4 +1,4 @@
-import { TOPICS, TOPIC_BY_ID, makeQuestion, checkAnswer, topicStat, record, starsFor, quickFact, TIER_NAMES, setPlayerName, fr } from './math.js';
+import { TOPICS, TOPIC_BY_ID, makeQuestion, checkAnswer, topicStat, nextTier, record, starsFor, quickFact, TIER_NAMES, setPlayerName, fr } from './math.js';
 import { SPIDERS, SPIDER_BY_ID, PREDATORS, STATS, MAX_LEVEL, xpForLevel, statsAt, power, maxHP, makeSpider, displayName, movesFor, giveXP, heal, answersToWake, DANGER_LABEL, STYLES, PRED_STYLE } from './spiders.js';
 import { spiderSVG, predatorSVG } from './art.js';
 import { PHOTOS, CREDITED, photoCredit } from './photos.js';
@@ -460,7 +460,7 @@ function nextQuestion() {
   if (R.i >= ROUND_LEN) return results();
   const tid = R.topicId === 'mix' ? pickMixTopic() : R.topicId;
   const stat = topicStat(S, tid);
-  R.q = makeQuestion(tid, stat.tier);
+  R.q = makeQuestion(tid, nextTier(stat));
   R.tries = 0;
   renderQuestion();
 }
@@ -719,7 +719,7 @@ function dontKnow() {
   if (R.locked) return;
   R.locked = true;
   const q = R.q, stat = topicStat(S, q.topic);
-  const moved = record(stat, false, null);
+  const moved = record(stat, false, null, true);
   if (moved) R.tierMoves.push({ topic: q.topic, moved, tier: stat.tier });
   S.totalAnswered += 1;
   R.flagged += 1;
@@ -1643,7 +1643,7 @@ function parent() {
       <table class="ptable"><tr><th>Topic</th><th>Level</th><th>Stars</th><th>Right</th><th>Acc.</th></tr>
       ${rows.map((r) => `<tr><td>${r.t.icon} ${r.t.name}</td><td>${r.st ? TIER_NAMES[r.st.tier] : '–'}</td><td>${'★'.repeat(starsFor(r.st))}</td><td>${r.st ? `${r.st.correct}/${r.st.attempts}` : '–'}</td><td>${r.acc === null ? '–' : r.acc + '%'}</td></tr>`).join('')}
       </table>
-      <p class="sub">Levels: Easy ≈ 2nd grade, Medium ≈ 3rd grade, Hard ≈ 4th grade and early algebra. A topic moves up after 7 of 8 right and down after 3 or fewer.</p>
+      <p class="sub">Levels: Easy ≈ 2nd grade, Medium ≈ 3rd grade, Hard ≈ 4th grade and early algebra. Every topic always mixes all three; its level sets how many of each. In every 8 questions, Easy topics get 6 easy, 1 medium and 1 hard; Medium topics get 3, 4 and 1; Hard topics get 2, 3 and 3. A topic moves up after 14 of the last 16 right on the first try, and down after 2 “I don't know” answers or 4 misses in the last 8.</p>
     </section>
     <section class="card">
       <h3>Needs practice</h3>

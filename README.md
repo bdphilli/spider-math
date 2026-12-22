@@ -18,7 +18,7 @@ Version 1 is a static web app for testing on a phone. It is ready to wrap for iP
 
 Topics: Add & Subtract, Place Value, Multiply, Divide, Missing Number (through `2n + 3 = 15`), Word Problems, Patterns (through input/output rules), Money, Time & Measure, Fractions.
 
-Each topic has 3 levels: Easy ≈ 2nd grade, Medium ≈ 3rd, Hard ≈ 4th grade and early algebra. A topic moves up after 7 of the last 8 right and down after 3 or fewer. Question styles: number pad, multiple choice, and hands-on (number line, base-ten blocks, coins). A wrong answer gets a hint and a second try; a second miss shows worked steps. **I don't know** shows the worked steps right away with no silk or XP (it counts as a miss for the topic level but keeps the streak) and saves the question to the grown-ups list. Common mistakes (forgot to carry, added instead of multiplied, flipped a fraction...) are logged for the grown-ups view.
+Each topic has 3 levels: Easy ≈ 2nd grade, Medium ≈ 3rd, Hard ≈ 4th grade and early algebra. Every topic always mixes all three, and its level sets the ratio (easy/medium/hard in every 8 questions: Easy 6/1/1, Medium 3/4/1, Hard 2/3/3). A topic moves up after 14 of the last 16 right on the first try, and down after 2 "I don't know" answers or 4 misses in the last 8. Question styles: number pad, multiple choice, and hands-on (number line, base-ten blocks, coins). A wrong answer gets a hint and a second try; a second miss shows worked steps. **I don't know** shows the worked steps right away with no silk or XP (it counts as a miss for the topic level but keeps the streak) and saves the question to the grown-ups list. Common mistakes (forgot to carry, added instead of multiplied, flipped a fraction...) are logged for the grown-ups view.
 
 ## Stats
 
