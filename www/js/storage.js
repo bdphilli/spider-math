@@ -17,6 +17,7 @@ export function defaultState() {
     bestStreak: 0,
     sessions: [],
     battles: [],
+    flagged: [],
     bonusBest: 0,
     settings: { sound: true, narration: false, unlockAll: false, startTier: 1, stacked: true },
     createdAt: Date.now(),

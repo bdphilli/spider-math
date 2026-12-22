@@ -95,6 +95,24 @@ const shots = process.argv[3] || null;
   }
   console.log('answered', n, 'question types seen:', [...seen].join(', '));
 
+  // "I don't know": nothing earned, worked steps shown, question saved for the grown-ups list
+  await page.goto(base); await page.waitForSelector('.spider-card');
+  const earned = () => page.evaluate(() => { const S = window.__sm.S; return JSON.stringify([S.silk, S.spiders.map((s) => [s.xp, s.level, s.hp]), S.totalCorrect, S.ticketProgress, S.streak]); });
+  await page.click('[data-go="topics"]'); await page.click('[data-topic="mix"]');
+  for (let i = 0; i < 8; i++) {
+    await page.waitForSelector('#idk');
+    if (i === 0) { await answer(true); await page.waitForSelector('.ok-msg'); if (await page.isVisible('#idk')) throw new Error("I don't know still offered after a right answer"); await closeModals(); await page.click('#next'); continue; }
+    const before = await earned();
+    if (i === 1) await shot('05b-question');
+    await page.click('#idk'); await page.waitForSelector('.steps-msg');
+    if (i === 1) await shot('05c-dont-know');
+    if ((await earned()) !== before) throw new Error("I don't know changed silk, XP, health, flies or streak");
+    await page.click('#next');
+  }
+  await page.waitForSelector('.results'); await shot('05d-results-saved');
+  const flaggedCount = await page.evaluate(() => JSON.parse(localStorage.getItem('spiderMath.save.v1')).flagged.reduce((a, f) => a + f.times, 0));
+  if (flaggedCount !== 7) throw new Error(`expected 7 saved questions, got ${flaggedCount}`);
+
   // Den, with extra silk and everything unlocked
   await page.evaluate(() => { const S = window.__sm.S; S.silk += 500; S.settings.unlockAll = true; localStorage.setItem('spiderMath.save.v1', JSON.stringify(S)); });
   await page.goto(base); await page.waitForSelector('.spider-card');
@@ -220,6 +238,15 @@ const shots = process.argv[3] || null;
   await page.fill('#pw1', 'web5'); await page.fill('#pw2', 'web5'); await page.click('#pw-ok');
   await page.waitForSelector('.kpis');
   await shot('12-parent');
+  // Review the saved questions: answers start hidden, Done takes each one off the list
+  await page.click('[data-go="review"]'); await page.waitForSelector('.flagged');
+  if (await page.isVisible('.flagged .steps-msg')) throw new Error('review shows the answer before it is asked for');
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (wide > 0) throw new Error(`review screen is ${wide}px wider than the phone`);
+  await page.click('.f-show'); await page.waitForSelector('.flagged .steps-msg');
+  await shot('12d-review');
+  while (await page.$('.f-done')) await page.click('.f-done');
+  if (await page.evaluate(() => JSON.parse(localStorage.getItem('spiderMath.save.v1')).flagged.length)) throw new Error('reviewed questions were not removed');
   // Next time: the password is required
   await page.goto(base); await page.waitForSelector('.spider-card');
   await hold(); await page.waitForSelector('#pw');
