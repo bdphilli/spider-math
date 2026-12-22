@@ -567,21 +567,37 @@ export function topicStat(state, id) {
   return state.topics[id];
 }
 
-// After each answer: 7 of the last 8 right moves up a level, 3 or fewer moves down.
-export function record(stat, ok, mistake) {
+// Every set of 8 questions in a topic holds all three difficulties. The topic's level only shifts the ratio.
+export const MIX = { 1: [6, 1, 1], 2: [3, 4, 1], 3: [2, 3, 3] }; // [easy, medium, hard]
+
+// The next question's difficulty. Each set starts with an easy one and never has two hard ones in a row.
+export function nextTier(stat) {
+  if (!stat.queue || !stat.queue.length) {
+    const all = MIX[stat.tier].flatMap((n, i) => Array(n).fill(i + 1));
+    let set;
+    do set = shuffle(all);
+    while (set[0] !== 1 || set.some((v, i) => v === 3 && set[i + 1] === 3));
+    stat.queue = set;
+  }
+  return stat.queue.shift();
+}
+
+// After each answer: 14 of the last 16 right on the first try moves up a level.
+// Two "I don't know" answers or 4 misses in the last 8 moves down.
+// recent holds 1 = right, 0 = miss, -1 = "I don't know".
+export function record(stat, ok, mistake, unsure = false) {
   stat.attempts += 1;
   if (ok) stat.correct += 1;
   stat.last = Date.now();
-  stat.recent.push(ok ? 1 : 0);
-  if (stat.recent.length > 8) stat.recent.shift();
+  stat.recent.push(ok ? 1 : unsure ? -1 : 0);
+  if (stat.recent.length > 16) stat.recent.shift();
   if (mistake) stat.mistakes[mistake] = (stat.mistakes[mistake] || 0) + 1;
+  const last8 = stat.recent.slice(-8);
+  const struggling = last8.filter((x) => x < 0).length >= 2 || last8.filter((x) => x < 1).length >= 4;
   let moved = 0;
-  if (stat.recent.length >= 8) {
-    const n = stat.recent.reduce((a, b) => a + b, 0);
-    if (n >= 7 && stat.tier < 3) { stat.tier += 1; moved = 1; }
-    else if (n <= 3 && stat.tier > 1) { stat.tier -= 1; moved = -1; }
-    if (moved) stat.recent = [];
-  }
+  if (struggling && stat.tier > 1) moved = -1;
+  else if (stat.recent.length >= 16 && stat.recent.filter((x) => x === 1).length >= 14 && stat.tier < 3) moved = 1;
+  if (moved) { stat.tier += moved; stat.recent = []; stat.queue = []; }
   stat.maxTier = Math.max(stat.maxTier || 1, stat.tier);
   return moved;
 }
